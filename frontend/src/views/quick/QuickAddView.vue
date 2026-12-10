@@ -1,0 +1,290 @@
+<script setup>
+import CategorySelect from '@/components/CategorySelect.vue';
+import DescriptionInput from '@/components/DescriptionInput.vue';
+import { apiService } from '@/service/api';
+import { checkBudget } from '@/service/budgetCheck';
+import { useCatalog } from '@/service/catalog';
+import { categoryLabel, money, toDateStr } from '@/utils/format';
+import { useToast } from 'primevue/usetoast';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+
+// Carga rápida: la pantalla que abre el acceso directo del celular. Monto grande,
+// las categorías que más usás y el último medio de pago ya elegido, para cargar
+// un gasto en pocos toques.
+const route = useRoute();
+const router = useRouter();
+const toast = useToast();
+const { catalog, reload } = useCatalog();
+
+const kind = ref(route.query.tipo === 'ingreso' ? 'income' : 'expense');
+const KINDS = [
+    { label: 'Gasto', value: 'expense' },
+    { label: 'Ingreso', value: 'income' }
+];
+const INSTALLMENTS = [1, 3, 6, 12];
+
+const quick = ref({ categories: [], last: null });
+const form = ref({});
+const otherCategory = ref(false);
+const dateMode = ref('today');
+const saving = ref(false);
+const error = ref(null);
+const saved = ref(null);
+const amountWrap = ref();
+
+const activeCards = computed(() => catalog.cards.filter((c) => !c.archived));
+const activeAccounts = computed(() => catalog.accounts.filter((a) => !a.archived));
+const sources = computed(() => [
+    ...(kind.value === 'expense' ? activeCards.value.map((c) => ({ key: `card:${c.id}`, label: c.name, icon: 'pi pi-credit-card', card: c })) : []),
+    ...activeAccounts.value.map((a) => ({ key: `acc:${a.id}`, label: a.name, sub: a.currency, icon: 'pi pi-wallet', account: a }))
+]);
+const source = computed(() => sources.value.find((s) => s.key === form.value.source) ?? null);
+const currencyOptions = computed(() => (source.value?.card ? [...new Set([source.value.card.currency, 'USD'])] : []));
+const currency = computed(() => source.value?.card ? form.value.currency || source.value.card.currency : (source.value?.account.currency ?? 'ARS'));
+const categoryName = computed(() => {
+    const c = catalog.categories.find((x) => x.id === form.value.categoryId);
+    return c ? categoryLabel(c.name, c.parentName) : null;
+});
+
+function defaultSource() {
+    const last = quick.value.last;
+    const key = last?.cardId ? `card:${last.cardId}` : last?.accountId ? `acc:${last.accountId}` : null;
+    if (key && sources.value.some((s) => s.key === key)) return key;
+    return sources.value[0]?.key ?? null;
+}
+
+function reset() {
+    form.value = {
+        amount: null,
+        description: '',
+        categoryId: null,
+        source: defaultSource(),
+        currency: quick.value.last?.cardId ? quick.value.last.currency : null,
+        installments: 1,
+        date: new Date()
+    };
+    otherCategory.value = false;
+    dateMode.value = 'today';
+    error.value = null;
+    nextTick(() => amountWrap.value?.querySelector('input')?.focus());
+}
+
+async function loadQuick() {
+    quick.value = await apiService.getQuick(kind.value).catch(() => ({ categories: [], last: null }));
+    reset();
+}
+
+onMounted(async () => {
+    if (!catalog.loaded) await reload().catch(() => {});
+    await loadQuick();
+});
+watch(kind, (k) => {
+    router.replace({ query: { tipo: k === 'income' ? 'ingreso' : 'gasto' } });
+    saved.value = null;
+    loadQuick();
+});
+
+// Al cambiar de medio de pago, la moneda vuelve a la de la tarjeta.
+watch(
+    () => form.value.source,
+    (v, old) => {
+        if (old !== undefined && v !== old) {
+            form.value.currency = null;
+            form.value.installments = 1;
+        }
+    }
+);
+
+function pickCategory(id) {
+    form.value.categoryId = form.value.categoryId === id ? null : id;
+    otherCategory.value = false;
+}
+// Al elegir una descripción anterior se completa como la última vez.
+function pick(s) {
+    const f = form.value;
+    if (s.categoryId && catalog.categories.some((c) => c.id === s.categoryId && !c.archived)) f.categoryId = s.categoryId;
+    const key = s.cardId ? `card:${s.cardId}` : s.accountId ? `acc:${s.accountId}` : null;
+    if (key && sources.value.some((x) => x.key === key)) {
+        f.source = key;
+        if (s.cardId) nextTick(() => (f.currency = s.currency));
+    }
+    if (!f.amount && s.lastAmount) f.amount = s.lastAmount;
+}
+const topIds = computed(() => new Set(quick.value.categories.map((c) => c.id)));
+const showSelected = computed(() => form.value.categoryId && !topIds.value.has(form.value.categoryId) && !otherCategory.value);
+
+function setDate(mode) {
+    dateMode.value = mode;
+    const d = new Date();
+    if (mode === 'yesterday') d.setDate(d.getDate() - 1);
+    if (mode !== 'other') form.value.date = d;
+}
+
+async function save() {
+    error.value = null;
+    const f = form.value;
+    if (!f.amount) return (error.value = 'Ingresá el monto');
+    if (!source.value) return (error.value = 'Elegí con qué pagaste');
+    saving.value = true;
+    try {
+        const body = { kind: kind.value, date: toDateStr(f.date), description: f.description, amount: f.amount };
+        if (f.categoryId) body.categoryId = f.categoryId;
+        if (source.value.card) {
+            Object.assign(body, { cardId: source.value.card.id, currency: currency.value });
+            if (f.installments > 1) body.installments = f.installments;
+        } else {
+            body.accountId = source.value.account.id;
+        }
+        await apiService.createTransaction(body);
+        saved.value = { amount: f.amount, currency: currency.value, description: f.description, category: categoryName.value, source: source.value.label, installments: f.installments };
+        checkBudget(toast, body, catalog.categories);
+        reload().catch(() => {});
+        quick.value.last = { cardId: body.cardId ?? null, accountId: body.accountId ?? null, currency: currency.value };
+    } catch (err) {
+        error.value = err.message;
+    } finally {
+        saving.value = false;
+    }
+}
+
+function another() {
+    saved.value = null;
+    reset();
+}
+</script>
+
+<template>
+    <div class="min-h-screen flex flex-col bg-surface-50 dark:bg-surface-950">
+        <header class="sticky top-0 z-10 flex items-center gap-2 px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] bg-surface-0/90 dark:bg-surface-900/90 backdrop-blur border-b border-surface">
+            <Button icon="pi pi-times" text rounded severity="secondary" aria-label="Cerrar" @click="router.push('/')" />
+            <h1 class="m-0 text-lg font-semibold flex-1">Carga rápida</h1>
+            <SelectButton v-model="kind" :options="KINDS" optionLabel="label" optionValue="value" :allowEmpty="false" size="small" />
+        </header>
+
+        <main class="flex-1 w-full max-w-md mx-auto p-4 pb-32 flex flex-col gap-5">
+            <div v-if="!catalog.loaded" class="flex flex-col gap-4">
+                <Skeleton height="5rem" />
+                <Skeleton height="10rem" />
+            </div>
+
+            <Message v-else-if="!sources.length" severity="info">
+                Primero cargá una cuenta o una tarjeta.
+                <router-link to="/cuentas" class="font-semibold">Ir a cuentas</router-link>
+            </Message>
+
+            <!-- Listo: resumen de lo cargado -->
+            <div v-else-if="saved" class="flex flex-col items-center text-center gap-3 pt-10">
+                <span class="flex items-center justify-center w-16 h-16 rounded-full bg-green-500 text-white"><i class="pi pi-check text-2xl" /></span>
+                <div class="text-2xl font-semibold amount">{{ money(saved.amount, saved.currency) }}</div>
+                <div class="text-muted-color">
+                    {{ [saved.description, saved.category, saved.source, saved.installments > 1 ? `${saved.installments} cuotas` : null].filter(Boolean).join(' · ') }}
+                </div>
+                <div class="flex flex-col gap-2 w-full mt-4">
+                    <Button label="Cargar otro" icon="pi pi-plus" size="large" @click="another" />
+                    <Button label="Ir al resumen" severity="secondary" outlined @click="router.push('/')" />
+                </div>
+            </div>
+
+            <form v-else class="flex flex-col gap-5" @submit.prevent="save">
+                <div ref="amountWrap" class="flex flex-col items-center gap-1">
+                    <label for="q-amount" class="text-sm text-muted-color">{{ kind === 'income' ? 'Cuánto entró' : 'Cuánto gastaste' }} ({{ currency }})</label>
+                    <InputNumber
+                        v-model="form.amount"
+                        inputId="q-amount"
+                        mode="decimal"
+                        locale="es-AR"
+                        :minFractionDigits="0"
+                        :maxFractionDigits="2"
+                        :min="0"
+                        placeholder="0"
+                        fluid
+                        :inputClass="'text-4xl! font-semibold text-center amount py-3!'"
+                    />
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <label for="q-desc" class="text-sm text-muted-color">Descripción</label>
+                    <DescriptionInput v-model="form.description" inputId="q-desc" :kind="kind" placeholder="Ej: Kiosco" @pick="pick" />
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <span class="text-sm text-muted-color">Categoría</span>
+                    <div class="flex flex-wrap gap-2">
+                        <button
+                            v-for="c in quick.categories"
+                            :key="c.id"
+                            type="button"
+                            class="chip"
+                            :class="{ 'chip-on': form.categoryId === c.id }"
+                            @click="pickCategory(c.id)"
+                        >
+                            <span class="w-2 h-2 rounded-full shrink-0" :style="{ background: c.color || '#94a3b8' }" />{{ c.name }}
+                        </button>
+                        <button v-if="showSelected" type="button" class="chip chip-on" @click="otherCategory = true">{{ categoryName }}</button>
+                        <button type="button" class="chip" :class="{ 'chip-on': otherCategory }" @click="otherCategory = !otherCategory">
+                            <i class="pi pi-search text-xs" />{{ quick.categories.length ? 'Otra' : 'Elegir' }}
+                        </button>
+                    </div>
+                    <CategorySelect v-if="otherCategory" v-model="form.categoryId" :kind="kind" placeholder="Buscar categoría" @update:modelValue="otherCategory = false" />
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <span class="text-sm text-muted-color">{{ kind === 'income' ? 'Entra en' : 'Pagado con' }}</span>
+                    <div class="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
+                        <button v-for="s in sources" :key="s.key" type="button" class="chip shrink-0" :class="{ 'chip-on': form.source === s.key }" @click="form.source = s.key">
+                            <i :class="s.icon" class="text-xs" />{{ s.label }}<span v-if="s.sub" class="opacity-70 text-xs">{{ s.sub }}</span>
+                        </button>
+                    </div>
+                    <div v-if="source?.card" class="flex flex-wrap items-center gap-2">
+                        <SelectButton v-if="currencyOptions.length > 1" :modelValue="currency" :options="currencyOptions" :allowEmpty="false" size="small" @update:modelValue="(v) => (form.currency = v)" />
+                        <template v-if="kind === 'expense'">
+                            <button v-for="n in INSTALLMENTS" :key="n" type="button" class="chip" :class="{ 'chip-on': form.installments === n }" @click="form.installments = n">
+                                {{ n === 1 ? '1 pago' : `${n} cuotas` }}
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <span class="text-sm text-muted-color">Fecha</span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" class="chip" :class="{ 'chip-on': dateMode === 'today' }" @click="setDate('today')">Hoy</button>
+                        <button type="button" class="chip" :class="{ 'chip-on': dateMode === 'yesterday' }" @click="setDate('yesterday')">Ayer</button>
+                        <button type="button" class="chip" :class="{ 'chip-on': dateMode === 'other' }" @click="setDate('other')">Otra</button>
+                        <DatePicker v-if="dateMode === 'other'" v-model="form.date" dateFormat="dd/mm/yy" :maxDate="new Date()" class="w-36" inputClass="w-full" />
+                    </div>
+                </div>
+
+                <Message v-if="error" severity="error" size="small">{{ error }}</Message>
+
+                <div class="fixed bottom-0 inset-x-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-surface-0/95 dark:bg-surface-900/95 backdrop-blur border-t border-surface">
+                    <div class="max-w-md mx-auto">
+                        <Button type="submit" :label="kind === 'income' ? 'Guardar ingreso' : 'Guardar gasto'" icon="pi pi-check" size="large" fluid :loading="saving" />
+                    </div>
+                </div>
+            </form>
+        </main>
+    </div>
+</template>
+
+<style scoped>
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid var(--p-content-border-color);
+    background: var(--p-content-background);
+    color: var(--p-text-color);
+    font-size: 0.9rem;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.chip-on {
+    background: var(--p-primary-color);
+    border-color: var(--p-primary-color);
+    color: var(--p-primary-contrast-color);
+}
+</style>

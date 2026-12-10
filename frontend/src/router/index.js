@@ -16,6 +16,7 @@ const router = createRouter({
                 { path: '/tarjetas/:id', name: 'card', meta: { title: 'Tarjeta' }, component: () => import('@/views/cards/CardDetail.vue') },
                 { path: '/tarjetas/:id/:month', name: 'statement', meta: { title: 'Resumen de tarjeta' }, component: () => import('@/views/cards/StatementDetail.vue') },
                 { path: '/cuentas', name: 'accounts', meta: { title: 'Cuentas' }, component: () => import('@/views/accounts/AccountList.vue') },
+                { path: '/presupuestos', name: 'budgets', meta: { title: 'Presupuestos' }, component: () => import('@/views/budgets/BudgetList.vue') },
                 { path: '/recurrentes', name: 'recurring', meta: { title: 'Gastos fijos' }, component: () => import('@/views/recurring/RecurringList.vue') },
                 { path: '/metas', name: 'goals', meta: { title: 'Metas de ahorro' }, component: () => import('@/views/goals/GoalList.vue') },
                 { path: '/patrimonio', name: 'assets', meta: { title: 'Patrimonio' }, component: () => import('@/views/assets/AssetList.vue') },
@@ -24,6 +25,8 @@ const router = createRouter({
                 { path: '/ajustes', name: 'settings', meta: { title: 'Ajustes' }, component: () => import('@/views/settings/SettingsView.vue') }
             ]
         },
+        // Carga rápida (la abre el acceso directo del celular): pantalla completa, sin menú.
+        { path: '/rapido', name: 'quick', meta: { requiresAuth: true }, component: () => import('@/views/quick/QuickAddView.vue') },
         { path: '/auth/login', name: 'login', component: () => import('@/views/auth/LoginView.vue') },
         { path: '/:pathMatch(.*)*', redirect: '/' }
     ]
@@ -31,7 +34,8 @@ const router = createRouter({
 
 router.beforeEach((to) => {
     const { isAuthenticated } = useAuthStore();
-    if (to.matched.some((r) => r.meta.requiresAuth) && !isAuthenticated.value) return { name: 'login' };
+    // Después de entrar se vuelve a donde se quería ir (por ejemplo, la carga rápida).
+    if (to.matched.some((r) => r.meta.requiresAuth) && !isAuthenticated.value) return { name: 'login', query: to.fullPath !== '/' ? { volver: to.fullPath } : {} };
     if (to.name === 'login' && isAuthenticated.value) return { name: 'dashboard' };
 });
 

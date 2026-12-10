@@ -89,8 +89,11 @@ async function dailyReminders(prisma, { hour = 9, now = new Date() } = {}) {
   });
   let notified = 0;
   for (const u of users) {
-    const items = await reminderService.list(prisma, u.id, day);
-    if (items.length && (await sendTo(prisma, u.id, summarize(items)))) notified++;
+    const items = reminderService.forPush(await reminderService.list(prisma, u.id, day));
+    if (items.length && (await sendTo(prisma, u.id, summarize(items)))) {
+      notified++;
+      await reminderService.markNotified(prisma, u.id, items);
+    }
     await prisma.user.update({ where: { id: u.id }, data: { lastReminderOn: toDate(day) } });
   }
   return notified;

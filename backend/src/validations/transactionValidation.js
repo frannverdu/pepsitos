@@ -55,4 +55,6 @@ const scopeQuerySchema = Joi.object({
   scope: Joi.string().valid('one', 'group').default('one'),
 });
 
-module.exports = { createTransactionSchema, updateTransactionSchema, listTransactionsQuerySchema, suggestQuerySchema, scopeQuerySchema, KINDS };
+const quickQuerySchema = Joi.object({ kind: Joi.string().valid('expense', 'income').default('expense').label('El tipo') });
+
+module.exports = { quickQuerySchema, createTransactionSchema, updateTransactionSchema, listTransactionsQuerySchema, suggestQuerySchema, scopeQuerySchema, KINDS };

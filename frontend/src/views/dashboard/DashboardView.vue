@@ -3,7 +3,8 @@ import MonthPicker from '@/components/MonthPicker.vue';
 import StatementTotals from '@/components/StatementTotals.vue';
 import { apiService } from '@/service/api';
 import { useCatalog } from '@/service/catalog';
-import { currentMonth, money, monthName, shortDate, STATEMENT_STATUS } from '@/utils/format';
+import { useReminders } from '@/service/reminders';
+import { categoryLabel, currentMonth, money, monthName, shortDate, STATEMENT_STATUS } from '@/utils/format';
 import { computed, ref, watch } from 'vue';
 import VueApexCharts from 'vue3-apexcharts';
 import { useRoute, useRouter } from 'vue-router';
@@ -18,14 +19,25 @@ const month = ref(route.query.mes ?? currentMonth());
 const data = ref(null);
 const error = ref(null);
 
+const budgets = ref(null);
 async function load() {
     error.value = null;
     try {
-        data.value = await apiService.getSummary(month.value);
+        const [summary, b] = await Promise.all([apiService.getSummary(month.value), apiService.getBudgets(month.value).catch(() => null)]);
+        data.value = summary;
+        budgets.value = b;
     } catch (err) {
         error.value = err.message;
     }
 }
+
+// Presupuestos: los más usados primero (el total aparte).
+const BUDGET_COLORS = { ok: '#10b981', warn: '#f59e0b', over: '#ef4444' };
+const topBudgets = computed(() => [...(budgets.value?.items ?? [])].sort((a, b) => b.pct - a.pct).slice(0, 5));
+
+// Gastos para revisar (cobros duplicados, aumentos, gastos fuera de lo normal).
+const { reminders, dismiss, iconOf } = useReminders();
+const review = computed(() => reminders.items.filter((r) => r.type === 'anomaly'));
 watch([month, () => catalog.version], load, { immediate: true });
 watch(month, (m) => router.replace({ query: { mes: m } }));
 
@@ -172,6 +184,48 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
             </Card>
 
             <div class="xl:col-span-2 flex flex-col gap-4">
+                <Card v-if="review.length">
+                    <template #title>
+                        <span class="flex items-center gap-2"><i class="pi pi-eye text-orange-500" />Para revisar</span>
+                    </template>
+                    <template #content>
+                        <ul class="list-none p-0 m-0 divide-y divide-surface-200 dark:divide-surface-700">
+                            <li v-for="r in review" :key="r.id" class="flex items-start gap-2 py-2">
+                                <i class="mt-1" :class="[iconOf(r), r.level === 'warn' ? 'text-orange-500' : 'text-muted-color']" />
+                                <router-link :to="r.link" class="flex-1 min-w-0 no-underline text-color">
+                                    <span class="block font-medium">{{ r.title }}</span>
+                                    <span class="block text-sm text-muted-color">{{ r.detail }}</span>
+                                </router-link>
+                                <span v-for="a in r.amounts" :key="a.currency" class="amount text-sm">{{ money(a.amount, a.currency) }}</span>
+                                <Button icon="pi pi-check" text rounded size="small" severity="secondary" aria-label="Está bien" v-tooltip.left="'Está bien, no avisar más'" @click="dismiss(r)" />
+                            </li>
+                        </ul>
+                    </template>
+                </Card>
+
+                <Card v-if="budgets">
+                    <template #title>
+                        <span class="flex items-center justify-between gap-2">
+                            Presupuestos
+                            <router-link :to="{ path: '/presupuestos', query: { mes: month } }" class="text-sm font-normal">{{ budgets.items.length ? 'Ver todos' : 'Armar' }}</router-link>
+                        </span>
+                    </template>
+                    <template #content>
+                        <p v-if="!budgets.items.length" class="text-muted-color m-0 text-sm">Poné un tope por mes para cada categoría y te avisamos cuando estés cerca.</p>
+                        <ul v-else class="list-none p-0 m-0 flex flex-col gap-3">
+                            <li v-for="b in topBudgets" :key="b.id">
+                                <router-link :to="{ path: '/presupuestos', query: { mes: month } }" class="flex flex-col gap-1 no-underline text-color">
+                                    <div class="flex justify-between gap-2 text-sm">
+                                        <span class="truncate">{{ b.categoryId ? categoryLabel(b.name, b.parentName) : b.name }}</span>
+                                        <span class="amount shrink-0" :class="{ 'text-red-500': b.status === 'over' }">{{ money(b.spent, budgets.baseCurrency) }} <span class="text-muted-color">/ {{ money(b.amount, budgets.baseCurrency) }}</span></span>
+                                    </div>
+                                    <ProgressBar :value="Math.min(b.pct, 100)" :showValue="false" style="height: 0.4rem" :pt="{ value: { style: { background: BUDGET_COLORS[b.status] } } }" />
+                                </router-link>
+                            </li>
+                        </ul>
+                    </template>
+                </Card>
+
                 <Card>
                     <template #title>Cuentas</template>
                     <template #content>

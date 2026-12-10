@@ -25,7 +25,7 @@ export default defineConfig({
         }),
         VitePWA({
             registerType: 'autoUpdate',
-            includeAssets: ['icon.svg', 'apple-touch-icon.png', 'push-sw.js'],
+            includeAssets: ['icon.svg', 'apple-touch-icon.png', 'push-sw.js', 'shortcut-*.png'],
             manifest: {
                 name: 'Finanzas',
                 short_name: 'Finanzas',
@@ -39,6 +39,14 @@ export default defineConfig({
                     { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
                     { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
                     { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+                ],
+                // Accesos directos: en Android (y en la compu) aparecen al mantener
+                // apretado el ícono de la app, y se pueden arrastrar a la pantalla de inicio.
+                shortcuts: [
+                    { name: 'Nuevo gasto', short_name: 'Gasto', url: '/rapido?tipo=gasto', icons: [{ src: 'shortcut-expense.png', sizes: '96x96', type: 'image/png' }] },
+                    { name: 'Nuevo ingreso', short_name: 'Ingreso', url: '/rapido?tipo=ingreso', icons: [{ src: 'shortcut-income.png', sizes: '96x96', type: 'image/png' }] },
+                    { name: 'Movimientos', short_name: 'Movimientos', url: '/movimientos', icons: [{ src: 'shortcut-list.png', sizes: '96x96', type: 'image/png' }] },
+                    { name: 'Presupuestos', short_name: 'Presupuestos', url: '/presupuestos', icons: [{ src: 'shortcut-budget.png', sizes: '96x96', type: 'image/png' }] }
                 ]
             },
             workbox: {

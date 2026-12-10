@@ -28,6 +28,8 @@ model User {
   goals             Goal[]
   assets            Asset[]
   pushSubscriptions PushSubscription[]
+  budgets           Budget[]
+  noticeMarks       NoticeMark[]
 }
 
 model Account {
@@ -101,6 +103,7 @@ model Category {
   children     Category[]    @relation("CategoryTree")
   transactions Transaction[]
   recurrings   Recurring[]
+  budgets      Budget[]
 
   @@index([userId])
 }
@@ -272,4 +275,33 @@ model PushSubscription {
   p256dh    String
   auth      String
   createdAt DateTime @default(now())
+}
+
+// Presupuesto mensual: tope de gasto por categoría (incluye sus subcategorías)
+// o, sin categoría, para el total de gastos. En la moneda principal del usuario.
+model Budget {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId String?
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  amount     Decimal   @db.Decimal(15, 2)
+  // Porcentaje a partir del cual avisa.
+  alertPct   Int       @default(80)
+  createdAt  DateTime  @default(now())
+
+  @@unique([userId, categoryId])
+}
+
+// Avisos que el usuario descartó ("está bien") o que ya se mandaron por push,
+// para no repetirlos. key: por ejemplo "dup:<id>:<id>" o "budget:<id>:<mes>:80".
+model NoticeMark {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key         String    @db.VarChar(191)
+  dismissedAt DateTime?
+  notifiedAt  DateTime?
+
+  @@unique([userId, key])
 }

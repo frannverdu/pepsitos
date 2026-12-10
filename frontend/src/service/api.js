@@ -70,6 +70,16 @@ export const apiService = {
     deleteTransaction: (id, scope) => request(`/transactions/${id}${qs({ scope })}`, { method: 'DELETE' }),
     // Descripciones anteriores parecidas, con su categoría, cuenta y monto.
     getSuggestions: (q, kind) => request(`/transactions/suggestions${qs({ q, kind })}`),
+    // Categorías más usadas y último medio de pago, para la carga rápida.
+    getQuick: (kind) => request(`/transactions/quick${qs({ kind })}`),
+
+    // Presupuestos
+    getBudgets: (month) => request(`/budgets${qs({ month })}`),
+    getBudgetSuggestions: () => request('/budgets/suggestions'),
+    createBudget: (data) => request('/budgets', { method: 'POST', body: data }),
+    createBudgets: (items) => request('/budgets/bulk', { method: 'POST', body: { items } }),
+    updateBudget: (id, data) => request(`/budgets/${id}`, { method: 'PATCH', body: data }),
+    deleteBudget: (id) => request(`/budgets/${id}`, { method: 'DELETE' }),
 
     // Gastos e ingresos fijos
     getRecurring: () => request('/recurring'),
@@ -101,6 +111,7 @@ export const apiService = {
 
     // Recordatorios y notificaciones
     getReminders: () => request('/reminders'),
+    dismissReminder: (key) => request('/reminders/dismiss', { method: 'POST', body: { key } }),
     getPushStatus: () => request('/reminders/push'),
     pushSubscribe: (sub) => request('/reminders/push/subscribe', { method: 'POST', body: sub }),
     pushUnsubscribe: (endpoint) => request('/reminders/push/unsubscribe', { method: 'POST', body: { endpoint } }),

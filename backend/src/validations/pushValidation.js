@@ -11,4 +11,6 @@ const subscribeSchema = Joi.object({
 
 const unsubscribeSchema = Joi.object({ endpoint: Joi.string().max(768).required().label('El endpoint') });
 
-module.exports = { subscribeSchema, unsubscribeSchema };
+const dismissSchema = Joi.object({ key: Joi.string().max(191).required().label('El aviso') });
+
+module.exports = { subscribeSchema, unsubscribeSchema, dismissSchema };

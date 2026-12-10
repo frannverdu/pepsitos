@@ -39,6 +39,9 @@ Dos niveles: `Category.parentId` (una subcategoría no tiene hijas y es del mism
 - `importService` + `statementParser`: el parser es heurístico (formatos de fecha argentinos, `C.03/06`, USD, montos negativos, renglones de pagos y saldos ignorados). Una compra en cuotas importada usa `installmentFrom` + `perInstallment` con el `statementMonth` elegido. Con `ANTHROPIC_API_KEY` lee PDF o imágenes con la API de Claude y salida estructurada (`output_config.format`).
 - `pushService`: Web Push con VAPID; sin claves queda apagado. `dailyReminders` avisa una vez por día por usuario (`User.lastReminderOn`) y borra suscripciones 404/410.
 - `assetService` (patrimonio beta): cada cambio de valor hace upsert de un `AssetValuation` del día. `totalIn` suma al patrimonio neto del resumen.
+- `budgetService`: un `Budget` por categoría (con sus subcategorías) o con `categoryId` null para el total; mismo criterio que el resumen (fecha de compra, moneda principal). `suggestions` propone el promedio de los 3 meses completos anteriores.
+- `anomalyService.detect`: cobros duplicados (`dup`), cargos mensuales que subieron (`price`), categorías sobre su promedio (`cat`, salvo las que tienen presupuesto o un gasto `big` que lo explica) y gastos fuera de lo normal (`big`). Calcula todo al pedirlo, no guarda nada.
+- `reminderService.list` suma presupuestos y gastos para revisar con `dismissable: true`. `NoticeMark` guarda los descartados y los ya mandados por push: esos se mandan una sola vez (`forPush` / `markNotified`). La clave de un presupuesto cambia al pasar el 100% para volver a avisar.
 - Usuarios: `User.isAdmin`; `/api/users` pasa por `requireAdmin`. Un admin no puede borrarse ni quitarse el rol.
 
 ## Seed / usuarios

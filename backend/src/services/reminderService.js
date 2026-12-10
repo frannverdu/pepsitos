@@ -1,9 +1,14 @@
 const { fromDate, toDate, today } = require('../utils/dates');
 const cardService = require('./cardService');
 const recurringService = require('./recurringService');
+const budgetService = require('./budgetService');
+const anomalyService = require('./anomalyService');
 
-// Avisos del día: resúmenes de tarjeta por vencer o vencidos y gastos fijos
-// pendientes de cargar. Se ven en la campanita y se mandan como notificación.
+// Avisos del día: resúmenes de tarjeta por vencer o vencidos, gastos fijos
+// pendientes de cargar, presupuestos cerca del tope y gastos para revisar.
+// Se ven en la campanita y se mandan como notificación.
+// Los de presupuestos y gastos raros se pueden descartar (`dismissable`) y por
+// push se mandan una sola vez; los de tarjetas y gastos fijos siguen hasta resolverse.
 
 const DAYS_AHEAD = 5;
 
@@ -26,6 +31,7 @@ function whenText(days) {
 
 async function list(prisma, userId, now = today()) {
   await recurringService.processDue(prisma, userId, now);
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, baseCurrency: true } });
   const items = [];
   const limit = addDays(now, DAYS_AHEAD);
 
@@ -68,7 +74,76 @@ async function list(prisma, userId, now = today()) {
       recurringId: r.id,
     });
   }
-  return items.sort((a, b) => a.date.localeCompare(b.date));
+
+  // Presupuestos del mes que pasaron el aviso o el tope. La clave cambia al
+  // pasar el 100%, para volver a avisar aunque se haya descartado el primero.
+  const { items: budgets } = await budgetService.list(prisma, user, { now });
+  for (const b of budgets) {
+    if (b.status === 'ok') continue;
+    const over = b.status === 'over';
+    items.push({
+      id: `budget:${b.id}:${b.month}:${over ? 100 : b.alertPct}`,
+      type: 'budget',
+      level: over ? 'danger' : 'warn',
+      title: b.categoryId ? `Presupuesto de ${b.name}` : 'Presupuesto total del mes',
+      detail: over ? `te pasaste: usaste el ${Math.round(b.pct)}%` : `usaste el ${Math.round(b.pct)}%`,
+      date: now,
+      amounts: [],
+      link: '/presupuestos',
+      dismissable: true,
+    });
+  }
+
+  const budgeted = new Set(budgets.map((b) => b.categoryId));
+  for (const a of await anomalyService.detect(prisma, user, { now, budgeted })) {
+    items.push({
+      id: a.key,
+      type: 'anomaly',
+      kind: a.kind,
+      level: a.level,
+      title: a.title,
+      detail: a.detail,
+      date: a.date,
+      amounts: a.amounts,
+      link: a.link,
+      dismissable: true,
+    });
+  }
+
+  const marks = await prisma.noticeMark.findMany({ where: { userId, key: { in: items.map((i) => i.id) } } });
+  const dismissed = new Set(marks.filter((m) => m.dismissedAt).map((m) => m.key));
+  const notified = new Set(marks.filter((m) => m.notifiedAt).map((m) => m.key));
+  return items
+    .filter((i) => !dismissed.has(i.id))
+    .map((i) => (i.dismissable ? { ...i, notified: notified.has(i.id) } : i))
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-module.exports = { list, DAYS_AHEAD };
+// "Está bien": el aviso no vuelve a aparecer.
+async function dismiss(prisma, userId, key) {
+  await prisma.noticeMark.upsert({
+    where: { userId_key: { userId, key } },
+    create: { userId, key, dismissedAt: new Date() },
+    update: { dismissedAt: new Date() },
+  });
+  return { key };
+}
+
+// Lo que va en la notificación diaria: tarjetas y gastos fijos siempre; el resto
+// solo la primera vez.
+function forPush(items) {
+  return items.filter((i) => !i.dismissable || !i.notified);
+}
+
+async function markNotified(prisma, userId, items) {
+  const now = new Date();
+  for (const i of items.filter((x) => x.dismissable)) {
+    await prisma.noticeMark.upsert({
+      where: { userId_key: { userId, key: i.id } },
+      create: { userId, key: i.id, notifiedAt: now },
+      update: { notifiedAt: now },
+    });
+  }
+}
+
+module.exports = { list, dismiss, forPush, markNotified, DAYS_AHEAD };

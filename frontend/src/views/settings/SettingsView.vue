@@ -1,6 +1,7 @@
 <script setup>
 import CategoriesTab from './CategoriesTab.vue';
 import NotificationsTab from './NotificationsTab.vue';
+import ShortcutTab from './ShortcutTab.vue';
 import UsersTab from './UsersTab.vue';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
@@ -82,6 +83,7 @@ watch(baseCurrency, (v, old) => old && v !== old && saveBase(v));
                     <Tab value="categories"><i class="pi pi-tags mr-2" />Categorías</Tab>
                     <Tab value="rates"><i class="pi pi-dollar mr-2" />Cotizaciones</Tab>
                     <Tab value="notifications"><i class="pi pi-bell mr-2" />Avisos</Tab>
+                    <Tab value="shortcut"><i class="pi pi-bolt mr-2" />Acceso rápido</Tab>
                     <Tab v-if="user?.isAdmin" value="users"><i class="pi pi-users mr-2" />Usuarios</Tab>
                 </TabList>
                 <TabPanels>
@@ -143,6 +145,9 @@ watch(baseCurrency, (v, old) => old && v !== old && saveBase(v));
                     </TabPanel>
                     <TabPanel value="notifications">
                         <NotificationsTab />
+                    </TabPanel>
+                    <TabPanel value="shortcut">
+                        <ShortcutTab />
                     </TabPanel>
                     <TabPanel v-if="user?.isAdmin" value="users">
                         <UsersTab />

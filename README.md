@@ -23,6 +23,9 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Autocompletar**: al escribir la descripción aparecen los movimientos anteriores parecidos con su categoría; al elegir uno se completan la categoría, la cuenta o tarjeta y el monto.
 - **Buscador** por descripción, nota, categoría o monto, en el mes o en todos los meses.
 - **Gastos fijos** (alquiler, servicios, sueldo, suscripciones en dólares): se cargan solos o te avisan para cargarlos con el monto real o saltearlos.
+- **Presupuestos**: un tope por mes para cada categoría o para el total. Muestra cuánto queda por día y a cuánto llegás al ritmo actual, avisa al 80% y al pasarte, y los puede armar solo con tus promedios.
+- **Gastos para revisar**: detecta cobros duplicados, suscripciones o servicios que subieron, categorías con mucho más gasto que lo habitual y gastos fuera de lo normal. Cada aviso se puede descartar.
+- **Carga rápida** (`/rapido`): monto, tus categorías más usadas y el último medio de pago en una sola pantalla. En Android aparece al mantener apretado el ícono de la app (y se puede dejar como botón en la pantalla de inicio); en iPhone se arma con la app Atajos. Las instrucciones están en Ajustes → Acceso rápido.
 - **Metas de ahorro** con aportes o atadas al saldo de una cuenta, y cuánto separar por mes para llegar.
 - **Avisos**: campanita con resúmenes por vencer y gastos fijos pendientes, y notificaciones push diarias en el celular.
 - **Importar el resumen de la tarjeta**: pegás el texto o subís el PDF; reconoce cuotas, dólares y devoluciones, sugiere la categoría según lo que cargaste antes y marca posibles duplicados. Con `ANTHROPIC_API_KEY` también lee fotos y PDF escaneados.

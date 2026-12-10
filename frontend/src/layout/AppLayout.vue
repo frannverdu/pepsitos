@@ -3,6 +3,7 @@ import TransactionFormDialog from '@/components/TransactionFormDialog.vue';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
 import { useCatalog } from '@/service/catalog';
+import { useReminders } from '@/service/reminders';
 import { money, shortDate } from '@/utils/format';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -23,6 +24,7 @@ const NAV = [
     { label: 'Tarjetas', icon: 'pi pi-credit-card', to: '/tarjetas' },
     { label: 'Cuentas', icon: 'pi pi-wallet', to: '/cuentas' },
     { separator: true },
+    { label: 'Presupuestos', icon: 'pi pi-chart-bar', to: '/presupuestos' },
     { label: 'Gastos fijos', icon: 'pi pi-replay', to: '/recurrentes' },
     { label: 'Metas de ahorro', icon: 'pi pi-flag', to: '/metas' },
     { label: 'Patrimonio', icon: 'pi pi-building', to: '/patrimonio', beta: true },
@@ -63,13 +65,11 @@ const userItems = [
     { label: 'Cerrar sesión', icon: 'pi pi-sign-out', command: () => { logout(); router.push('/auth/login'); } }
 ];
 
-// Avisos: resúmenes por vencer y gastos fijos pendientes.
-const reminders = ref([]);
+// Avisos: resúmenes por vencer, gastos fijos pendientes, presupuestos y gastos para revisar.
+const { reminders: reminderState, load: loadReminders, dismiss, iconOf } = useReminders();
+const reminders = computed(() => reminderState.items);
 const bell = ref();
 const urgent = computed(() => reminders.value.filter((r) => r.level !== 'info').length);
-async function loadReminders() {
-    reminders.value = await apiService.getReminders().catch(() => []);
-}
 const LEVEL = { danger: 'text-red-500', warn: 'text-orange-500', info: 'text-muted-color' };
 function openReminder(r) {
     bell.value.hide();
@@ -141,22 +141,23 @@ const showBack = computed(() => ['card', 'statement'].includes(route.name));
                 <div class="flex flex-col gap-1 w-[min(22rem,calc(100vw-3rem))]">
                     <div class="font-semibold mb-1">Avisos</div>
                     <div v-if="!reminders.length" class="text-muted-color text-sm py-2">No hay nada pendiente.</div>
-                    <button
-                        v-for="r in reminders"
-                        :key="r.id"
-                        type="button"
-                        class="flex items-start gap-3 p-2 -mx-2 rounded-md text-left border-0 bg-transparent hover:bg-emphasis cursor-pointer text-color"
-                        @click="openReminder(r)"
-                    >
-                        <i class="mt-1" :class="[r.type === 'card' ? 'pi pi-credit-card' : 'pi pi-replay', LEVEL[r.level]]" />
-                        <span class="flex-1 min-w-0">
-                            <span class="block font-medium truncate">{{ r.title }}</span>
-                            <span class="block text-sm" :class="LEVEL[r.level]">{{ r.detail }} · {{ shortDate(r.date) }}</span>
-                        </span>
-                        <span class="text-sm amount text-right">
-                            <span v-for="a in r.amounts" :key="a.currency" class="block">{{ money(a.amount, a.currency) }}</span>
-                        </span>
-                    </button>
+                    <div v-for="r in reminders" :key="r.id" class="flex items-start gap-1 -mx-2">
+                        <button
+                            type="button"
+                            class="flex flex-1 min-w-0 items-start gap-3 p-2 rounded-md text-left border-0 bg-transparent hover:bg-emphasis cursor-pointer text-color"
+                            @click="openReminder(r)"
+                        >
+                            <i class="mt-1" :class="[iconOf(r), LEVEL[r.level]]" />
+                            <span class="flex-1 min-w-0">
+                                <span class="block font-medium truncate">{{ r.title }}</span>
+                                <span class="block text-sm" :class="LEVEL[r.level]">{{ r.detail }}<template v-if="r.type !== 'budget' && r.kind !== 'cat'"> · {{ shortDate(r.date) }}</template></span>
+                            </span>
+                            <span class="text-sm amount text-right">
+                                <span v-for="a in r.amounts" :key="a.currency" class="block">{{ money(a.amount, a.currency) }}</span>
+                            </span>
+                        </button>
+                        <Button v-if="r.dismissable" icon="pi pi-check" text rounded size="small" severity="secondary" class="mt-1" aria-label="Está bien" v-tooltip.left="'Está bien, no avisar más'" @click="dismiss(r)" />
+                    </div>
                 </div>
             </Popover>
 

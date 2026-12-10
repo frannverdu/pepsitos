@@ -1,5 +1,6 @@
 <script setup>
 import { apiService } from '@/service/api';
+import { checkBudget } from '@/service/budgetCheck';
 import { useCatalog } from '@/service/catalog';
 import { addMonths, CURRENCIES, fromDateStr, money, monthName, toDateStr } from '@/utils/format';
 import { useConfirm } from 'primevue/useconfirm';
@@ -170,6 +171,7 @@ async function save() {
                 }
             }
             await apiService.createTransaction(body);
+            checkBudget(toast, body, catalog.categories);
         }
         await reload();
         toast.add({ severity: 'success', summary: 'Guardado', life: 2000 });

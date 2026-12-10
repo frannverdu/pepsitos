@@ -23,6 +23,7 @@ app.use('/api/summary', require('./routes/summaryRoutes'));
 app.use('/api/recurring', require('./routes/recurringRoutes'));
 app.use('/api/goals', require('./routes/goalRoutes'));
 app.use('/api/assets', require('./routes/assetRoutes'));
+app.use('/api/budgets', require('./routes/budgetRoutes'));
 app.use('/api/reports', require('./routes/reportRoutes'));
 app.use('/api/reminders', require('./routes/reminderRoutes'));
 app.use('/api/users', require('./routes/userRoutes'));

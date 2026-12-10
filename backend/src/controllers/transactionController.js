@@ -13,6 +13,7 @@ module.exports = {
     await service.remove(prisma, req.user.id, req.params.id, scope(req));
     res.status(204).send();
   },
+  quick: async (req, res) => res.json(await suggestionService.quick(prisma, req.user.id, req.valid.kind)),
   suggestions: async (req, res) =>
     res.json(await suggestionService.suggest(prisma, req.user.id, req.valid.q, { kind: req.valid.kind })),
   exportCsv: async (req, res) => {

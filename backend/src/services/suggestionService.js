@@ -128,4 +128,40 @@ async function categorize(prisma, userId, descriptions, kind = 'expense') {
   });
 }
 
-module.exports = { suggest, categorize, normalize, tokens };
+// Para la carga rápida: las categorías más usadas en los últimos 4 meses y el
+// último medio de pago (cuenta o tarjeta) usado, de un tipo de movimiento.
+async function quick(prisma, userId, kind = 'expense', now = new Date()) {
+  const since = new Date(now);
+  since.setUTCMonth(since.getUTCMonth() - 4);
+  const counts = await prisma.transaction.groupBy({
+    by: ['categoryId'],
+    where: { userId, kind, categoryId: { not: null }, date: { gte: since }, category: { archived: false } },
+    _count: { _all: true },
+  });
+  const top = counts.sort((a, b) => b._count._all - a._count._all).slice(0, 8);
+  const cats = await prisma.category.findMany({
+    where: { id: { in: top.map((c) => c.categoryId) } },
+    select: { id: true, name: true, color: true, parent: { select: { name: true, color: true } } },
+  });
+  const byId = new Map(cats.map((c) => [c.id, c]));
+  const last = await prisma.transaction.findFirst({
+    where: { userId, kind },
+    orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+    select: { accountId: true, cardId: true, currency: true },
+  });
+  return {
+    categories: top.map((c) => {
+      const cat = byId.get(c.categoryId);
+      return {
+        id: c.categoryId,
+        name: cat.name,
+        parentName: cat.parent?.name ?? null,
+        color: cat.color ?? cat.parent?.color ?? null,
+        count: c._count._all,
+      };
+    }),
+    last: last ? { accountId: last.accountId, cardId: last.cardId, currency: last.currency } : null,
+  };
+}
+
+module.exports = { suggest, categorize, quick, normalize, tokens };

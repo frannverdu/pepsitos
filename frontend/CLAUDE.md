@@ -16,6 +16,8 @@ Vue 3 + Vite + **PrimeVue 5** con el tema por defecto (**Aura**, sin preset prop
 ## Datos
 
 - `service/api.js`: todas las llamadas. JWT en `Authorization: Bearer`. Un 401 desloguea y manda a `/auth/login`.
+- Avisos: `service/reminders.js` es el estado compartido entre la campanita y el resumen (`load`, `dismiss`). Después de crear un gasto, `service/budgetCheck.js` muestra un toast si un presupuesto pasó el aviso.
+- Carga rápida: `/rapido` va fuera de `AppLayout` (pantalla completa). Los accesos directos del ícono están en `manifest.shortcuts` de `vite.config.mjs`. El login vuelve a `?volver=`.
 - Categorías: usar `components/CategorySelect.vue` (agrupado por categoría, con buscador) y `categoryLabel(name, parentName)` para mostrar "Padre › Sub".
 - Descripciones: `components/DescriptionInput.vue` autocompleta con `/transactions/suggestions` y emite `pick` con la sugerencia.
 - `service/catalog.js`: cuentas, tarjetas y categorías compartidas. `reload()` después de cualquier cambio; `catalog.version` sube y las vistas que lo miran vuelven a pedir lo suyo.

@@ -2,8 +2,9 @@
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
 import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
+const route = useRoute();
 const router = useRouter();
 const { setAuth } = useAuthStore();
 const email = ref('');
@@ -17,7 +18,9 @@ async function submit() {
     try {
         const { token, user } = await apiService.login(email.value, password.value);
         setAuth(token, user);
-        router.push('/');
+        // Solo rutas internas.
+        const back = String(route.query.volver ?? '');
+        router.push(back.startsWith('/') && !back.startsWith('//') ? back : '/');
     } catch (err) {
         error.value = err.message;
     } finally {
