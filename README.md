@@ -30,6 +30,7 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Avisos**: campanita con resúmenes por vencer y gastos fijos pendientes, y notificaciones push diarias en el celular.
 - **Importar el resumen de la tarjeta**: pegás el texto o subís el PDF; reconoce cuotas, dólares y devoluciones, sugiere la categoría según lo que cargaste antes y marca posibles duplicados. Con `ANTHROPIC_API_KEY` también lee fotos y PDF escaneados.
 - **Reportes**: ingresos, gastos y ahorro de los últimos meses, gastos por categoría mes a mes y comparación con el mes anterior y el promedio.
+- **Tu mes**: un resumen por mes con estadísticas (gasto por día, días sin gastar, el gasto más grande, dónde más volviste, el día de la semana que más gastás...) y logros (ahorrar el 20%, gastar menos que el mes anterior, cumplir los presupuestos, días sin gastar, etc.).
 - **Patrimonio (beta)**: FCI, cripto, acciones, bonos, plazos fijos, inmuebles y vehículos, con historial de valores y ganancia sobre lo invertido. Se suma al patrimonio del resumen.
 - **Varios usuarios**: cada uno con sus propios datos. El administrador los crea desde Ajustes.
 - Exportación a CSV, modo oscuro y una barra inferior pensada para el celular.

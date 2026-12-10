@@ -144,9 +144,9 @@ async function createSuggested() {
 
 <template>
     <div class="flex flex-col gap-4">
-        <div class="flex flex-wrap items-center gap-2">
-            <MonthPicker v-model="month" class="sm:justify-start!" />
-            <div class="flex gap-2 ml-auto">
+        <div class="page-bar">
+            <MonthPicker v-model="month" />
+            <div class="page-actions">
                 <Button v-if="suggestions.length && data?.items.length" label="Sugerir" icon="pi pi-sparkles" severity="secondary" outlined @click="openSuggestions" />
                 <Button label="Nuevo" icon="pi pi-plus" @click="openNew" />
             </div>

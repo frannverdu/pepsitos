@@ -5,4 +5,8 @@ const evolutionQuerySchema = Joi.object({
   month: month().label('El mes'),
 });
 
-module.exports = { evolutionQuerySchema };
+const monthlyQuerySchema = Joi.object({
+  month: month().label('El mes'),
+});
+
+module.exports = { evolutionQuerySchema, monthlyQuerySchema };

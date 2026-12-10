@@ -3,12 +3,13 @@ import MonthPicker from '@/components/MonthPicker.vue';
 import StatementTotals from '@/components/StatementTotals.vue';
 import Spot from '@/components/art/Spot.vue';
 import CountUp from '@/components/CountUp.vue';
+import TrophyArt from '@/components/art/TrophyArt.vue';
 import CoinsArt from '@/components/art/CoinsArt.vue';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
 import { useCatalog } from '@/service/catalog';
 import { useReminders } from '@/service/reminders';
-import { categoryLabel, currentMonth, money, monthName, shortDate, STATEMENT_STATUS } from '@/utils/format';
+import { addMonths, categoryLabel, currentMonth, money, monthName, shortDate, STATEMENT_STATUS } from '@/utils/format';
 import { computed, ref, watch } from 'vue';
 import VueApexCharts from 'vue3-apexcharts';
 import { useRoute, useRouter } from 'vue-router';
@@ -53,6 +54,8 @@ const greeting = computed(() => {
     const first = (user.value?.name ?? '').split(' ')[0];
     return first ? `${hi}, ${first} 👋` : `${hi} 👋`;
 });
+const lastMonth = addMonths(currentMonth(), -1);
+const lastMonthName = monthName(lastMonth).split(' ')[0].toLowerCase();
 const today = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
 
 const empty = computed(() => !catalog.accounts.length && !catalog.cards.length);
@@ -258,6 +261,15 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
             </div>
 
             <div class="xl:col-span-2 flex flex-col gap-4 stagger">
+                <router-link :to="{ path: '/mi-mes', query: { mes: lastMonth } }" class="month-banner">
+                    <TrophyArt class="w-16 shrink-0" />
+                    <span class="flex-1 min-w-0">
+                        <b class="block">¿Cómo te fue en {{ lastMonthName }}?</b>
+                        <small class="text-white/80">Mirá tus números y los logros del mes</small>
+                    </span>
+                    <i class="pi pi-chevron-right" />
+                </router-link>
+
                 <Card v-if="review.length">
                     <template #title>
                         <span class="flex items-center gap-2"><i class="pi pi-eye text-orange-500" />Para revisar</span>
@@ -338,6 +350,20 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
     .hero-stat {
         padding: 0.55rem 0.6rem;
     }
+}
+.month-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.9rem 1.1rem;
+    border-radius: 1.25rem;
+    background: #4c1d95;
+    color: #fff;
+    text-decoration: none;
+    transition: transform 0.15s;
+}
+.month-banner:hover {
+    transform: translateY(-2px);
 }
 .row-link {
     display: flex;

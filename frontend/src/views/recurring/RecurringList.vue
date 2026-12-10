@@ -80,11 +80,9 @@ const canAdd = computed(() => catalog.accounts.length || catalog.cards.length);
 
 <template>
     <div class="flex flex-col gap-4">
-        <div class="flex items-center gap-2 flex-wrap">
-            <span v-if="Object.keys(monthly).length" class="text-sm text-muted-color">Gastos fijos por mes:</span>
-            <Tag v-for="(v, cur) in monthly" :key="cur" severity="secondary" class="amount text-base!">{{ money(v, cur) }}</Tag>
-            <span class="flex-1" />
-            <Button label="Nuevo gasto fijo" icon="pi pi-plus" :disabled="!canAdd" @click="open(null)" />
+        <div class="page-bar">
+            <span v-for="(v, cur) in monthly" :key="cur" class="stat-pill"><small>Por mes en {{ cur }}</small><b>{{ money(v, cur) }}</b></span>
+            <div class="page-actions"><Button label="Nuevo gasto fijo" icon="pi pi-plus" :disabled="!canAdd" @click="open(null)" /></div>
         </div>
 
         <div v-if="loading" class="flex flex-col gap-3"><Skeleton v-for="i in 3" :key="i" height="4rem" /></div>

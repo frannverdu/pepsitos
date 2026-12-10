@@ -1,4 +1,5 @@
 <script setup>
+import CountUp from '@/components/CountUp.vue';
 import MonthPicker from '@/components/MonthPicker.vue';
 import { useDarkMode } from '@/layout/useDarkMode';
 import { apiService } from '@/service/api';
@@ -67,9 +68,9 @@ const incomeExpense = computed(() => ({
     options: {
         ...axis.value,
         chart: { type: 'line', background: 'transparent', fontFamily: 'inherit', toolbar: { show: false }, zoom: { enabled: false } },
-        colors: ['#10b981', '#ef4444', '#3b82f6'],
+        colors: ['#22c55e', '#f87171', '#7c3aed'],
         stroke: { width: [0, 0, 3], curve: 'smooth' },
-        plotOptions: { bar: { columnWidth: '60%', borderRadius: 3 } }
+        plotOptions: { bar: { columnWidth: '55%', borderRadius: 5, borderRadiusApplication: 'end' } }
     }
 }));
 
@@ -103,9 +104,9 @@ const kpis = computed(() => {
     const d = data.value;
     if (!d) return [];
     return [
-        { label: 'Gastos del mes', value: d.current.expense, prev: d.previous.expense, avg: d.average.expense, goodWhenDown: true },
-        { label: 'Ingresos del mes', value: d.current.income, prev: d.previous.income, avg: d.average.income },
-        { label: 'Ahorro del mes', value: d.current.net, prev: d.previous.net, avg: d.average.net, extra: d.savingsRate !== null ? `${d.savingsRate.toLocaleString('es-AR')}% de lo que entró` : null }
+        { label: 'Gastos', icon: 'pi pi-arrow-up-right', chip: 'bg-red-100 text-red-600 dark:bg-red-500/15 dark:text-red-400', value: d.current.expense, prev: d.previous.expense, avg: d.average.expense, goodWhenDown: true },
+        { label: 'Ingresos', icon: 'pi pi-arrow-down-left', chip: 'bg-green-100 text-green-600 dark:bg-green-500/15 dark:text-green-400', value: d.current.income, prev: d.previous.income, avg: d.average.income },
+        { label: 'Ahorro', icon: 'pi pi-wallet', chip: 'bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300', value: d.current.net, prev: d.previous.net, avg: d.average.net, extra: d.savingsRate !== null ? `${d.savingsRate.toLocaleString('es-AR')}% de lo que entró` : null }
     ];
 });
 const tone = (k) => {
@@ -119,9 +120,11 @@ const hasData = computed(() => data.value && data.value.series.some((s) => s.inc
 
 <template>
     <div class="flex flex-col gap-4">
-        <div class="flex flex-wrap items-center gap-3">
-            <MonthPicker v-model="month" class="grow" />
-            <SelectButton v-model="months" :options="RANGES" optionLabel="label" optionValue="value" :allowEmpty="false" size="small" />
+        <div class="page-bar">
+            <MonthPicker v-model="month" />
+            <div class="page-actions">
+                <SelectButton v-model="months" :options="RANGES" optionLabel="label" optionValue="value" :allowEmpty="false" size="small" />
+            </div>
         </div>
         <Message v-if="error" severity="error">{{ error }}</Message>
         <Message v-if="data?.missingRates.length" severity="warn">
@@ -136,11 +139,13 @@ const hasData = computed(() => data.value && data.value.series.some((s) => s.inc
         </Card>
 
         <template v-else>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <Card v-for="k in kpis" :key="k.label">
+            <div class="kpi-row flex sm:grid sm:grid-cols-3 gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory -mx-3 px-3 sm:mx-0 sm:px-0 sm:overflow-visible stagger">
+                <Card v-for="k in kpis" :key="k.label" class="min-w-[78%] sm:min-w-0 snap-start">
                     <template #content>
-                        <div class="text-muted-color text-sm">{{ k.label }} · <span class="capitalize">{{ monthName(month) }}</span></div>
-                        <div class="text-2xl font-semibold amount mt-1">{{ money(k.value, base) }}</div>
+                        <div class="flex items-center gap-2 text-muted-color font-medium">
+                            <span class="icon-chip w-8! h-8!" :class="k.chip"><i :class="k.icon" class="text-sm" /></span>{{ k.label }}
+                        </div>
+                        <CountUp :value="k.value" :format="(v) => money(v, base)" class="block text-2xl font-bold mt-2" />
                         <div class="text-sm mt-1" :class="tone(k)">
                             <template v-if="pct(k.value, k.prev) !== null">{{ pct(k.value, k.prev) > 0 ? '▲' : pct(k.value, k.prev) < 0 ? '▼' : '' }} {{ Math.abs(pct(k.value, k.prev)) }}% vs. mes anterior</template>
                             <template v-else>Sin datos del mes anterior</template>
@@ -198,3 +203,12 @@ const hasData = computed(() => data.value && data.value.series.some((s) => s.inc
         </template>
     </div>
 </template>
+
+<style scoped>
+.kpi-row {
+    scrollbar-width: none;
+}
+.kpi-row::-webkit-scrollbar {
+    display: none;
+}
+</style>

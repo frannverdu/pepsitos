@@ -90,10 +90,10 @@ function open(t) {
             Buscando "{{ appliedSearch }}" en todos los meses · {{ rows.length }} resultados
         </Message>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <Select v-model="source" :options="sourceOptions" optionLabel="label" optionValue="value" optionGroupLabel="label" optionGroupChildren="items" placeholder="Todas las cuentas y tarjetas" showClear fluid />
-            <CategorySelect v-model="categoryId" :kind="null" placeholder="Todas las categorías" />
-            <div class="flex flex-col gap-1">
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-2 md:gap-3 items-start">
+            <Select v-model="source" :options="sourceOptions" optionLabel="label" optionValue="value" optionGroupLabel="label" optionGroupChildren="items" placeholder="Cuentas y tarjetas" showClear fluid />
+            <CategorySelect v-model="categoryId" :kind="null" placeholder="Categorías" />
+            <div class="col-span-2 md:col-span-1 flex flex-col gap-1">
                 <IconField>
                     <InputIcon class="pi pi-search" />
                     <InputText v-model="search" type="search" placeholder="Buscar descripción, categoría o monto" fluid @keyup.enter="appliedSearch = search" @blur="appliedSearch = search" />
@@ -105,12 +105,11 @@ function open(t) {
             </div>
         </div>
 
-        <div v-if="Object.keys(totals).length" class="flex flex-wrap gap-2">
-            <Tag v-for="(t, cur) in totals" :key="cur" severity="secondary" class="amount">
-                <span class="text-green-600 dark:text-green-400">+{{ money(t.income, cur) }}</span>
-                <span class="mx-1">·</span>
-                <span class="text-red-600 dark:text-red-400">−{{ money(t.expense, cur) }}</span>
-            </Tag>
+        <div v-if="Object.keys(totals).length" class="page-bar">
+            <template v-for="(t, cur) in totals" :key="cur">
+                <span v-if="t.income" class="stat-pill"><small>Entró ({{ cur }})</small><b class="text-green-600 dark:text-green-400">+{{ money(t.income, cur) }}</b></span>
+                <span v-if="t.expense" class="stat-pill"><small>Salió ({{ cur }})</small><b class="text-red-600 dark:text-red-400">−{{ money(t.expense, cur) }}</b></span>
+            </template>
         </div>
 
         <!-- Celular: lista por día -->

@@ -140,12 +140,11 @@ async function removeValuation(v) {
 
 <template>
     <div class="flex flex-col gap-4">
-        <Message severity="secondary" :closable="false" icon="pi pi-flask">
-            <b>Beta.</b> Cargá tus inversiones y bienes y actualizá su valor cada tanto: se suman a tu patrimonio y vas viendo cómo evoluciona.
-        </Message>
-
-        <div class="flex items-center gap-2">
-            <Button label="Agregar" icon="pi pi-plus" class="ml-auto" @click="openNew" />
+        <div class="page-bar">
+            <p class="text-muted-color m-0 flex-1 min-w-0 text-sm">
+                <Tag value="Beta" class="mr-1" /> Inversiones y bienes: actualizá su valor cada tanto y se suman a tu patrimonio.
+            </p>
+            <div class="page-actions"><Button label="Agregar" icon="pi pi-plus" @click="openNew" /></div>
         </div>
 
         <div v-if="loading" class="grid grid-cols-1 lg:grid-cols-3 gap-4"><Skeleton v-for="i in 3" :key="i" height="12rem" /></div>

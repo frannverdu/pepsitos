@@ -50,6 +50,39 @@ h3,
     border-color: color-mix(in srgb, var(--p-surface-700) 60%, transparent);
 }
 
+/* Pastillas de totales arriba de cada pantalla. */
+.stat-pill {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 0.05rem;
+    padding: 0.4rem 0.85rem;
+    border-radius: 0.9rem;
+    background: var(--p-content-background);
+    border: 1px solid var(--p-content-border-color);
+    line-height: 1.25;
+}
+.stat-pill small {
+    font-size: 0.72rem;
+    color: var(--p-text-muted-color);
+}
+.stat-pill b {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Fila de arriba: datos a la izquierda, acciones a la derecha. */
+.page-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+.page-bar > .page-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 0.5rem;
+}
+
 /* Ícono redondo de color para KPIs y listas. */
 .icon-chip {
     display: inline-flex;

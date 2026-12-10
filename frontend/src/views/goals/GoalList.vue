@@ -97,9 +97,9 @@ const expanded = ref(null);
 
 <template>
     <div class="flex flex-col gap-4">
-        <div class="flex items-center">
-            <p class="text-muted-color m-0 flex-1 hidden sm:block">Juntá plata para algo: un viaje, el auto, un fondo de emergencia.</p>
-            <Button label="Nueva meta" icon="pi pi-plus" class="ml-auto" @click="openNew" />
+        <div class="page-bar">
+            <p class="text-muted-color m-0 hidden sm:block">Juntá plata para algo: un viaje, el auto, un fondo de emergencia.</p>
+            <div class="page-actions"><Button label="Nueva meta" icon="pi pi-plus" @click="openNew" /></div>
         </div>
 
         <div v-if="loading" class="grid grid-cols-1 md:grid-cols-2 gap-4"><Skeleton v-for="i in 2" :key="i" height="10rem" /></div>

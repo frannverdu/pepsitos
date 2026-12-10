@@ -111,6 +111,7 @@ export const apiService = {
 
     // Reportes
     getEvolution: (params) => request(`/reports/evolution${qs(params)}`),
+    getMonthly: (month) => request(`/reports/monthly${qs({ month })}`),
 
     // Recordatorios y notificaciones
     getReminders: () => request('/reminders'),

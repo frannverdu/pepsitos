@@ -14,6 +14,15 @@ export function money(amount, currency = 'ARS') {
     return moneyFormats.get(currency).format(amount ?? 0);
 }
 
+// Versión corta para lugares chicos: 1914000, 'ARS' -> "$ 1,9 M"
+export function shortMoney(amount, currency = 'ARS') {
+    try {
+        return new Intl.NumberFormat('es-AR', { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(amount ?? 0);
+    } catch {
+        return money(amount, currency);
+    }
+}
+
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 export function monthName(ym) {

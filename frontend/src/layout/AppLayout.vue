@@ -31,6 +31,7 @@ const NAV = [
     {
         title: 'Planificar',
         items: [
+            { label: 'Tu mes', icon: 'pi pi-trophy', to: '/mi-mes' },
             { label: 'Presupuestos', icon: 'pi pi-chart-bar', to: '/presupuestos' },
             { label: 'Gastos fijos', icon: 'pi pi-replay', to: '/recurrentes' },
             { label: 'Metas de ahorro', icon: 'pi pi-flag', to: '/metas' },
