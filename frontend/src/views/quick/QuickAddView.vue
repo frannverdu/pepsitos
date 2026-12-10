@@ -260,7 +260,7 @@ function another() {
 
                 <div class="fixed bottom-0 inset-x-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-surface-0/95 dark:bg-surface-900/95 backdrop-blur border-t border-surface">
                     <div class="max-w-md mx-auto">
-                        <Button type="submit" :label="kind === 'income' ? 'Guardar ingreso' : 'Guardar gasto'" icon="pi pi-check" size="large" fluid :loading="saving" />
+                        <Button type="submit" :label="kind === 'income' ? 'Guardar ingreso' : 'Guardar gasto'" icon="pi pi-check" size="large" fluid class="btn-brand" :loading="saving" />
                     </div>
                 </div>
             </form>

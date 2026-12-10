@@ -27,18 +27,18 @@ export default defineConfig({
             registerType: 'autoUpdate',
             includeAssets: ['icon.svg', 'apple-touch-icon.png', 'push-sw.js', 'shortcut-*.png'],
             manifest: {
-                name: 'Finanzas',
-                short_name: 'Finanzas',
-                description: 'Gastos, cuentas y tarjetas',
+                name: 'Pepsitos',
+                short_name: 'Pepsitos',
+                description: 'Tus gastos, tarjetas y presupuestos, claritos',
                 lang: 'es',
-                theme_color: '#10b981',
-                background_color: '#ffffff',
+                theme_color: '#7c3aed',
+                background_color: '#f6f5fb',
                 display: 'standalone',
                 start_url: '/',
                 icons: [
                     { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
                     { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-                    { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+                    { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
                 ],
                 // Accesos directos: en Android (y en la compu) aparecen al mantener
                 // apretado el ícono de la app, y se pueden arrastrar a la pantalla de inicio.

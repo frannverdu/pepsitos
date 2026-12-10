@@ -20,19 +20,29 @@ const drawer = ref(false);
 const adding = ref(false);
 
 const NAV = [
-    { label: 'Resumen', icon: 'pi pi-chart-pie', to: '/' },
-    { label: 'Movimientos', icon: 'pi pi-list', to: '/movimientos' },
-    { label: 'Tarjetas', icon: 'pi pi-credit-card', to: '/tarjetas' },
-    { label: 'Cuentas', icon: 'pi pi-wallet', to: '/cuentas' },
-    { separator: true },
-    { label: 'Presupuestos', icon: 'pi pi-chart-bar', to: '/presupuestos' },
-    { label: 'Gastos fijos', icon: 'pi pi-replay', to: '/recurrentes' },
-    { label: 'Metas de ahorro', icon: 'pi pi-flag', to: '/metas' },
-    { label: 'Patrimonio', icon: 'pi pi-building', to: '/patrimonio', beta: true },
-    { label: 'Reportes', icon: 'pi pi-chart-line', to: '/reportes' },
-    { label: 'Importar resumen', icon: 'pi pi-file-import', to: '/importar' },
-    { separator: true },
-    { label: 'Ajustes', icon: 'pi pi-cog', to: '/ajustes' }
+    {
+        items: [
+            { label: 'Resumen', icon: 'pi pi-chart-pie', to: '/' },
+            { label: 'Movimientos', icon: 'pi pi-list', to: '/movimientos' },
+            { label: 'Tarjetas', icon: 'pi pi-credit-card', to: '/tarjetas' },
+            { label: 'Cuentas', icon: 'pi pi-wallet', to: '/cuentas' }
+        ]
+    },
+    {
+        title: 'Planificar',
+        items: [
+            { label: 'Presupuestos', icon: 'pi pi-chart-bar', to: '/presupuestos' },
+            { label: 'Gastos fijos', icon: 'pi pi-replay', to: '/recurrentes' },
+            { label: 'Metas de ahorro', icon: 'pi pi-flag', to: '/metas' },
+            { label: 'Patrimonio', icon: 'pi pi-building', to: '/patrimonio', beta: true },
+            { label: 'Reportes', icon: 'pi pi-chart-line', to: '/reportes' },
+            { label: 'Importar resumen', icon: 'pi pi-file-import', to: '/importar' }
+        ]
+    },
+    {
+        title: 'Cuenta',
+        items: [{ label: 'Ajustes', icon: 'pi pi-cog', to: '/ajustes' }]
+    }
 ];
 
 // Barra inferior del celular: las pantallas más usadas, el botón de agregar y "Más".
@@ -45,20 +55,6 @@ const TABS = [
 
 const isActive = (to) => (to === '/' ? route.path === '/' : route.path.startsWith(to));
 const moreActive = computed(() => !TABS.some((t) => t.to && isActive(t.to)));
-const menu = computed(() =>
-    NAV.map((n) =>
-        n.separator
-            ? n
-            : {
-                  ...n,
-                  class: isActive(n.to) ? 'nav-active' : '',
-                  command: () => {
-                      router.push(n.to);
-                      drawer.value = false;
-                  }
-              }
-    )
-);
 
 const userMenu = ref();
 const userItems = [
@@ -91,61 +87,85 @@ function add() {
     else router.push('/cuentas');
 }
 const showBack = computed(() => ['card', 'statement'].includes(route.name));
+const initials = computed(() =>
+    (user.value?.name ?? '?')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((w) => w[0].toUpperCase())
+        .join('')
+);
 </script>
 
 <template>
     <div class="min-h-screen">
         <!-- Menú lateral en pantallas grandes -->
-        <aside class="hidden lg:flex fixed inset-y-0 left-0 w-64 flex-col gap-4 p-4 border-r border-surface bg-surface-0 dark:bg-surface-900 overflow-y-auto">
-            <div class="flex items-center gap-2 px-2 py-1 text-xl font-semibold">
-                <img src="/icon.svg" alt="" width="32" height="32" />
-                Finanzas
-            </div>
-            <Menu :model="menu" class="w-full border-0! bg-transparent!">
-                <template #item="{ item, props: p }">
-                    <a v-bind="p.action" class="flex items-center gap-2">
-                        <span :class="item.icon" class="p-menu-item-icon" />
-                        <span class="p-menu-item-label">{{ item.label }}</span>
-                        <Tag v-if="item.beta" value="Beta" severity="secondary" class="ml-auto text-xs!" />
-                    </a>
-                </template>
-            </Menu>
+        <aside class="sidebar hidden lg:flex fixed inset-y-0 left-0 w-68 flex-col p-4 overflow-y-auto">
+            <router-link to="/" class="flex items-center gap-3 px-2 pt-1 pb-5 no-underline text-color">
+                <img src="/icon.svg" alt="" width="38" height="38" class="rounded-xl shadow-md" />
+                <span class="text-xl font-extrabold tracking-tight">Pepsitos</span>
+            </router-link>
+            <nav class="flex flex-col gap-4 flex-1">
+                <div v-for="(group, gi) in NAV" :key="gi" class="flex flex-col gap-0.5">
+                    <div v-if="group.title" class="nav-title">{{ group.title }}</div>
+                    <router-link v-for="n in group.items" :key="n.to" :to="n.to" class="nav-link" :class="{ 'nav-active': isActive(n.to) }">
+                        <i :class="n.icon" />
+                        <span class="flex-1">{{ n.label }}</span>
+                        <span v-if="n.beta" class="beta">Beta</span>
+                    </router-link>
+                </div>
+            </nav>
+            <button type="button" class="user-card mt-4" @click="userMenu.toggle($event)">
+                <span class="avatar">{{ initials }}</span>
+                <span class="flex-1 min-w-0 text-left">
+                    <span class="block font-semibold truncate">{{ user?.name }}</span>
+                    <span class="block text-xs text-muted-color truncate">{{ user?.email }}</span>
+                </span>
+                <i class="pi pi-ellipsis-v text-muted-color" />
+            </button>
         </aside>
 
-        <Drawer v-model:visible="drawer" header="Finanzas" position="right" class="w-72!">
-            <Menu :model="menu" class="w-full border-0!">
-                <template #item="{ item, props: p }">
-                    <a v-bind="p.action" class="flex items-center gap-2 py-3!">
-                        <span :class="item.icon" class="p-menu-item-icon" />
-                        <span class="p-menu-item-label">{{ item.label }}</span>
-                        <Tag v-if="item.beta" value="Beta" severity="secondary" class="ml-auto text-xs!" />
-                    </a>
-                </template>
-            </Menu>
+        <Drawer v-model:visible="drawer" position="right" class="w-76!">
+            <template #header>
+                <span class="flex items-center gap-2 text-lg font-extrabold tracking-tight">
+                    <img src="/icon.svg" alt="" width="30" height="30" class="rounded-lg" />
+                    Pepsitos
+                </span>
+            </template>
+            <nav class="flex flex-col gap-4">
+                <div v-for="(group, gi) in NAV" :key="gi" class="flex flex-col gap-0.5">
+                    <div v-if="group.title" class="nav-title">{{ group.title }}</div>
+                    <router-link v-for="n in group.items" :key="n.to" :to="n.to" class="nav-link py-3!" :class="{ 'nav-active': isActive(n.to) }">
+                        <i :class="n.icon" />
+                        <span class="flex-1">{{ n.label }}</span>
+                        <span v-if="n.beta" class="beta">Beta</span>
+                    </router-link>
+                </div>
+            </nav>
         </Drawer>
 
-        <div class="lg:ml-64">
-            <header class="sticky top-0 z-10 flex items-center gap-1 px-3 sm:px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:pb-3 bg-surface-0/90 dark:bg-surface-900/90 backdrop-blur border-b border-surface">
+        <div class="lg:ml-68">
+            <header class="app-header sticky top-0 z-10 flex items-center gap-1 px-3 sm:px-5 md:px-8 pb-2 pt-[max(0.6rem,env(safe-area-inset-top))] sm:py-3">
                 <Button v-if="showBack" icon="pi pi-arrow-left" text rounded severity="secondary" aria-label="Volver" @click="router.back()" />
-                <h1 class="m-0 text-lg font-semibold flex-1 truncate pl-1">{{ route.meta.title }}</h1>
+                <img v-else src="/icon.svg" alt="" width="30" height="30" class="lg:hidden rounded-lg mr-1" />
+                <h1 class="m-0 text-xl sm:text-2xl font-bold flex-1 truncate pl-1 tracking-tight">{{ route.meta.title }}</h1>
                 <OverlayBadge v-if="reminders.length" :value="reminders.length" :severity="urgent ? 'danger' : 'info'" size="small" class="mr-1">
                     <Button icon="pi pi-bell" text rounded severity="secondary" aria-label="Avisos" @click="bell.toggle($event)" />
                 </OverlayBadge>
                 <Button v-else icon="pi pi-bell" text rounded severity="secondary" aria-label="Avisos" @click="bell.toggle($event)" />
                 <Button :icon="dark ? 'pi pi-sun' : 'pi pi-moon'" text rounded severity="secondary" aria-label="Modo oscuro" @click="toggleDark" />
-                <Button :label="user?.name" icon="pi pi-user" text severity="secondary" class="hidden! sm:inline-flex!" @click="userMenu.toggle($event)" />
-                <Button icon="pi pi-user" text rounded severity="secondary" class="sm:hidden!" aria-label="Usuario" @click="userMenu.toggle($event)" />
+                <button type="button" class="avatar avatar-sm lg:hidden! ml-1 border-0 cursor-pointer" aria-label="Usuario" @click="userMenu.toggle($event)">{{ initials }}</button>
                 <Menu ref="userMenu" :model="userItems" popup />
             </header>
 
             <Popover ref="bell">
                 <div class="flex flex-col gap-1 w-[min(22rem,calc(100vw-3rem))]">
                     <div class="font-semibold mb-1">Avisos</div>
-                    <div v-if="!reminders.length" class="text-muted-color text-sm py-2">No hay nada pendiente.</div>
+                    <div v-if="!reminders.length" class="text-muted-color text-sm py-2">No hay nada pendiente. 🎉</div>
                     <div v-for="r in reminders" :key="r.id" class="flex items-start gap-1 -mx-2">
                         <button
                             type="button"
-                            class="flex flex-1 min-w-0 items-start gap-3 p-2 rounded-md text-left border-0 bg-transparent hover:bg-emphasis cursor-pointer text-color"
+                            class="flex flex-1 min-w-0 items-start gap-3 p-2 rounded-lg text-left border-0 bg-transparent hover:bg-emphasis cursor-pointer text-color"
                             @click="openReminder(r)"
                         >
                             <i class="mt-1" :class="[iconOf(r), LEVEL[r.level]]" />
@@ -162,11 +182,15 @@ const showBack = computed(() => ['card', 'statement'].includes(route.name));
                 </div>
             </Popover>
 
-            <main class="p-3 sm:p-4 md:p-6 pb-28 lg:pb-24 max-w-7xl mx-auto">
-                <router-view v-if="catalog.loaded" />
+            <main class="px-3 sm:px-5 md:px-8 pt-1 pb-32 lg:pb-24 max-w-7xl mx-auto">
+                <router-view v-if="catalog.loaded" v-slot="{ Component }">
+                    <div :key="route.path" class="fade-up">
+                        <component :is="Component" />
+                    </div>
+                </router-view>
                 <div v-else class="flex flex-col gap-4">
-                    <Skeleton height="6rem" />
-                    <Skeleton height="20rem" />
+                    <Skeleton height="9rem" border-radius="18px" />
+                    <Skeleton height="20rem" border-radius="18px" />
                 </div>
             </main>
         </div>
@@ -176,18 +200,18 @@ const showBack = computed(() => ['card', 'statement'].includes(route.name));
             icon="pi pi-plus"
             rounded
             size="large"
-            class="hidden! lg:inline-flex! fixed! right-6 bottom-6 z-20 shadow-lg w-14! h-14!"
+            class="btn-brand hidden! lg:inline-flex! fixed! right-8 bottom-8 z-20 w-15! h-15! text-xl!"
             aria-label="Nuevo movimiento"
             v-tooltip.left="'Nuevo movimiento'"
             @click="add"
         />
 
         <!-- Barra inferior en el celular -->
-        <nav class="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-surface-0/95 dark:bg-surface-900/95 backdrop-blur border-t border-surface pb-[env(safe-area-inset-bottom)]">
-            <div class="grid grid-cols-5 items-end">
+        <nav class="tabbar lg:hidden fixed z-20 inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div class="grid grid-cols-5 items-center">
                 <template v-for="t in TABS" :key="t.to ?? 'add'">
                     <div v-if="t.add" class="flex justify-center">
-                        <Button icon="pi pi-plus" rounded aria-label="Nuevo movimiento" class="w-14! h-14! -translate-y-3 shadow-lg" @click="add" />
+                        <Button icon="pi pi-plus" rounded aria-label="Nuevo movimiento" class="btn-brand w-13! h-13! -translate-y-4 text-lg!" @click="add" />
                     </div>
                     <router-link v-else :to="t.to" class="tab" :class="{ 'tab-active': isActive(t.to) }">
                         <i :class="t.icon" class="text-lg" />
@@ -206,27 +230,132 @@ const showBack = computed(() => ['card', 'statement'].includes(route.name));
 </template>
 
 <style scoped>
-:deep(.nav-active > .p-menu-item-content) {
+.sidebar {
+    background: var(--p-surface-0);
+    border-right: 1px solid color-mix(in srgb, var(--p-surface-200) 70%, transparent);
+}
+:global(.app-dark) .sidebar {
+    background: #110e1b;
+    border-right-color: color-mix(in srgb, var(--p-surface-700) 50%, transparent);
+}
+.nav-title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--p-text-muted-color);
+    padding: 0 0.75rem 0.35rem;
+}
+.nav-link {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 0.8rem;
+    color: var(--p-text-muted-color);
+    font-weight: 550;
+    text-decoration: none;
+    transition:
+        background 0.15s,
+        color 0.15s;
+}
+.nav-link i {
+    font-size: 1rem;
+    width: 1.1rem;
+    text-align: center;
+}
+.nav-link:hover {
+    background: var(--p-content-hover-background);
+    color: var(--p-text-color);
+}
+.nav-active,
+.nav-active:hover {
     background: var(--p-highlight-background);
     color: var(--p-highlight-color);
+    font-weight: 700;
 }
-:deep(.nav-active .p-menu-item-icon),
-:deep(.nav-active .p-menu-item-label) {
-    color: var(--p-highlight-color);
+.beta {
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--p-primary-color) 14%, transparent);
+    color: var(--p-primary-color);
+}
+.user-card {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.6rem;
+    border: 1px solid color-mix(in srgb, var(--p-surface-200) 80%, transparent);
+    border-radius: 1rem;
+    background: transparent;
+    color: var(--p-text-color);
+    cursor: pointer;
+    font: inherit;
+}
+:global(.app-dark) .user-card {
+    border-color: var(--p-surface-700);
+}
+.user-card:hover {
+    background: var(--p-content-hover-background);
+}
+.avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.85rem;
+    background: var(--brand-gradient);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.9rem;
+    flex-shrink: 0;
+}
+.avatar-sm {
+    width: 2.15rem;
+    height: 2.15rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-family: inherit;
+}
+.app-header {
+    background: color-mix(in srgb, var(--app-bg) 82%, transparent);
+    backdrop-filter: saturate(1.6) blur(14px);
+    -webkit-backdrop-filter: saturate(1.6) blur(14px);
+}
+.tabbar {
+    border-radius: 1.4rem;
+    background: color-mix(in srgb, var(--p-surface-0) 88%, transparent);
+    backdrop-filter: saturate(1.6) blur(16px);
+    -webkit-backdrop-filter: saturate(1.6) blur(16px);
+    border: 1px solid color-mix(in srgb, var(--p-surface-200) 80%, transparent);
+    box-shadow: 0 10px 30px -10px rgb(30 20 60 / 0.25);
+}
+:global(.app-dark) .tabbar {
+    background: color-mix(in srgb, #1a1626 88%, transparent);
+    border-color: color-mix(in srgb, var(--p-surface-700) 70%, transparent);
 }
 .tab {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 0.2rem;
-    padding: 0.55rem 0 0.5rem;
-    font-size: 0.7rem;
+    padding: 0.6rem 0 0.55rem;
+    font-size: 0.68rem;
+    font-weight: 550;
     color: var(--p-text-muted-color);
     text-decoration: none;
     cursor: pointer;
+    font-family: inherit;
 }
 .tab-active {
     color: var(--p-primary-color);
-    font-weight: 600;
+    font-weight: 700;
+}
+.tab-active i {
+    transform: translateY(-1px);
 }
 </style>

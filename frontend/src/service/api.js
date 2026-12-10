@@ -143,7 +143,7 @@ export const apiService = {
         if (!res.ok) throw new Error(`Error ${res.status}`);
         const match = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '');
         const url = URL.createObjectURL(await res.blob());
-        const a = Object.assign(document.createElement('a'), { href: url, download: match ? match[1] : 'finanzas.csv' });
+        const a = Object.assign(document.createElement('a'), { href: url, download: match ? match[1] : 'pepsitos.csv' });
         a.click();
         URL.revokeObjectURL(url);
     }

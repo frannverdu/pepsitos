@@ -2,15 +2,16 @@ import { createApp } from 'vue';
 import App from './App.vue';
 import router from './router';
 
-import Aura from '@primeuix/themes/aura';
 import PrimeVue from 'primevue/config';
 import ConfirmationService from 'primevue/confirmationservice';
 import ToastService from 'primevue/toastservice';
 import Tooltip from 'primevue/tooltip';
 
+import '@fontsource-variable/plus-jakarta-sans';
 import 'primeicons/primeicons.css';
 import '@/assets/main.css';
 import { es } from '@/utils/locale-es';
+import Pepsitos from '@/theme/preset';
 
 const app = createApp(App);
 
@@ -18,9 +19,9 @@ app.use(router);
 app.use(PrimeVue, {
     // Licencia PrimeUI (ver .env.example). Sin ella PrimeVue 5 muestra un aviso.
     license: import.meta.env.VITE_PRIMEUI_LICENSE,
-    // Tema por defecto de PrimeVue (Aura), sin cambios.
+    // Tema por defecto de PrimeVue (Aura) con el color y las formas de Pepsitos.
     theme: {
-        preset: Aura,
+        preset: Pepsitos,
         options: {
             darkModeSelector: '.app-dark',
             // PrimeVue en su propia capa CSS, antes de las utilidades de Tailwind,

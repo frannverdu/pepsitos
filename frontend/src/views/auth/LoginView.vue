@@ -1,4 +1,5 @@
 <script setup>
+import AuthShell from '@/components/AuthShell.vue';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
 import { onMounted, ref } from 'vue';
@@ -37,31 +38,21 @@ async function submit() {
 </script>
 
 <template>
-    <div class="min-h-screen flex items-center justify-center p-4">
-        <Card class="w-full max-w-sm">
-            <template #title>
-                <div class="flex flex-col items-center gap-3 py-2">
-                    <img src="/icon.svg" alt="" width="56" height="56" />
-                    <span>Finanzas</span>
-                </div>
-            </template>
-            <template #content>
-                <form class="flex flex-col gap-4" @submit.prevent="submit">
-                    <div class="flex flex-col gap-2">
-                        <label for="email">Email</label>
-                        <InputText id="email" v-model="email" type="email" autocomplete="username" required autofocus />
-                    </div>
-                    <div class="flex flex-col gap-2">
-                        <label for="password">Contraseña</label>
-                        <Password inputId="password" v-model="password" :feedback="false" toggleMask fluid autocomplete="current-password" required />
-                    </div>
-                    <Message v-if="error" severity="error" size="small">{{ error }}</Message>
-                    <Button type="submit" label="Entrar" :loading="loading" />
-                </form>
-                <p v-if="canRegister" class="text-center text-sm text-muted-color mt-5 mb-0">
-                    ¿No tenés cuenta? <router-link :to="{ name: 'register', query: route.query }" class="font-semibold">Creá una</router-link>
-                </p>
-            </template>
-        </Card>
-    </div>
+    <AuthShell title="¡Hola de nuevo!" subtitle="Entrá para ver cómo vienen tus gastos.">
+        <form class="flex flex-col gap-4" @submit.prevent="submit">
+            <div class="flex flex-col gap-2">
+                <label for="email" class="font-medium">Email</label>
+                <InputText id="email" v-model="email" type="email" autocomplete="username" required autofocus size="large" />
+            </div>
+            <div class="flex flex-col gap-2">
+                <label for="password" class="font-medium">Contraseña</label>
+                <Password inputId="password" v-model="password" :feedback="false" toggleMask fluid autocomplete="current-password" required size="large" />
+            </div>
+            <Message v-if="error" severity="error" size="small">{{ error }}</Message>
+            <Button type="submit" label="Entrar" icon="pi pi-arrow-right" iconPos="right" size="large" class="btn-brand mt-2" :loading="loading" />
+        </form>
+        <p v-if="canRegister" class="text-center text-muted-color mt-6 mb-0">
+            ¿No tenés cuenta? <router-link :to="{ name: 'register', query: route.query }" class="font-bold text-primary no-underline">Creá una</router-link>
+        </p>
+    </AuthShell>
 </template>

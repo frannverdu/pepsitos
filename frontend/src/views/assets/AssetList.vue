@@ -62,7 +62,7 @@ const evolution = computed(() => {
         options: {
             chart: { type: 'area', background: 'transparent', fontFamily: 'inherit', toolbar: { show: false }, zoom: { enabled: false } },
             theme: { mode: dark.value ? 'dark' : 'light' },
-            colors: ['#10b981'],
+            colors: ['#7c3aed'],
             stroke: { curve: 'smooth', width: 2 },
             fill: { type: 'gradient', gradient: { opacityFrom: 0.35, opacityTo: 0.02 } },
             dataLabels: { enabled: false },

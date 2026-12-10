@@ -14,7 +14,7 @@ const pushService = require('./services/pushService');
 const port = process.env.PORT || 3000;
 
 const server = app.listen(port, () => {
-  console.log(`Finanzas backend escuchando en el puerto ${port}`);
+  console.log(`Pepsitos backend escuchando en el puerto ${port}`);
 });
 
 // Tareas periódicas: cargar gastos fijos automáticos y mandar los recordatorios del día.

@@ -1,4 +1,4 @@
-# Frontend — Finanzas
+# Frontend — Pepsitos
 
 Vue 3 + Vite + **PrimeVue 5** con el tema por defecto (**Aura**, sin preset propio) y Tailwind 4 (`tailwindcss-primeui`). Sin plantilla: el layout (`layout/AppLayout.vue`) está hecho con componentes de PrimeVue (`Menu`, `Drawer`, `Button`). Los componentes se auto-importan (`unplugin-vue-components` + `PrimeVueResolver`).
 

@@ -13,7 +13,7 @@ let configured = false;
 function configure() {
   if (configured || !enabled()) return enabled();
   webpush.setVapidDetails(
-    process.env.VAPID_SUBJECT || 'mailto:admin@finanzas.local',
+    process.env.VAPID_SUBJECT || 'mailto:admin@pepsitos.local',
     process.env.VAPID_PUBLIC_KEY,
     process.env.VAPID_PRIVATE_KEY,
   );
@@ -71,7 +71,7 @@ function summarize(items) {
     title: items.length === 1 ? first.title : `Tenés ${items.length} cosas para revisar`,
     body: items.length === 1 ? first.detail : body,
     url: items.length === 1 ? first.link : '/',
-    tag: 'finanzas-recordatorios',
+    tag: 'pepsitos-recordatorios',
   };
 }
 
@@ -101,7 +101,7 @@ async function dailyReminders(prisma, { hour = 9, now = new Date() } = {}) {
 
 async function test(prisma, userId) {
   if (!enabled()) throw new AppError('Las notificaciones no están configuradas en el servidor', 400);
-  const sent = await sendTo(prisma, userId, { title: 'Finanzas', body: 'Las notificaciones funcionan 👌', url: '/', tag: 'finanzas-test' });
+  const sent = await sendTo(prisma, userId, { title: 'Pepsitos', body: 'Las notificaciones funcionan 👌', url: '/', tag: 'pepsitos-test' });
   if (!sent) throw new AppError('No hay ningún dispositivo suscripto', 400);
   return { sent };
 }

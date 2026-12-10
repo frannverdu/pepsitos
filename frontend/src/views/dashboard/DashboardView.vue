@@ -76,24 +76,23 @@ const chart = computed(() => {
     };
 });
 
-const kpis = computed(() => {
+const hero = computed(() => {
     const d = data.value;
-    if (!d) return [];
+    if (!d) return null;
     const base = d.baseCurrency;
     const balance = d.income - d.expense;
-    return [
-        {
-            label: 'Patrimonio',
-            value: money(d.netWorth, base),
-            hint: `Cuentas ${money(d.assets, base)}${d.investments ? ` + inversiones ${money(d.investments, base)}` : ''} − tarjetas ${money(d.cardDebt, base)}`,
-            icon: 'pi pi-building-columns',
-            color: 'text-primary',
-            to: d.investments ? '/patrimonio' : null
-        },
-        { label: 'Ingresos del mes', value: money(d.income, base), icon: 'pi pi-arrow-down-left', color: 'text-green-500' },
-        { label: 'Gastos del mes', value: money(d.expense, base), icon: 'pi pi-arrow-up-right', color: 'text-red-500' },
-        { label: 'Balance del mes', value: money(balance, base), icon: 'pi pi-wave-pulse', color: balance >= 0 ? 'text-green-500' : 'text-red-500' }
-    ];
+    return {
+        netWorth: money(d.netWorth, base),
+        hint: `Cuentas ${money(d.assets, base)}${d.investments ? ` + inversiones ${money(d.investments, base)}` : ''} − tarjetas ${money(d.cardDebt, base)}`,
+        to: d.investments ? '/patrimonio' : null,
+        stats: [
+            { label: 'Ingresos', value: money(d.income, base), icon: 'pi pi-arrow-down-left' },
+            { label: 'Gastos', value: money(d.expense, base), icon: 'pi pi-arrow-up-right' },
+            { label: 'Balance', value: money(balance, base), icon: balance >= 0 ? 'pi pi-face-smile' : 'pi pi-exclamation-circle' }
+        ],
+        // Qué parte de lo que entró ya se gastó.
+        spentPct: d.income > 0 ? Math.min(Math.round((d.expense / d.income) * 100), 999) : null
+    };
 });
 
 // Detalle por subcategoría: se abre tocando la categoría.
@@ -129,21 +128,30 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
             <router-link to="/ajustes?tab=rates" class="font-semibold">Cargar cotización</router-link>
         </Message>
 
-        <div class="grid grid-cols-2 xl:grid-cols-4 gap-4">
-            <template v-if="data">
-                <Card v-for="k in kpis" :key="k.label" :class="{ 'cursor-pointer': k.to }" @click="k.to && router.push(k.to)">
-                    <template #content>
-                        <div class="flex items-start justify-between gap-2">
-                            <span class="text-muted-color text-sm">{{ k.label }}</span>
-                            <i :class="[k.icon, k.color]" />
-                        </div>
-                        <div class="text-xl md:text-2xl font-semibold amount mt-2" :class="k.label !== 'Patrimonio' ? k.color : ''">{{ k.value }}</div>
-                        <small v-if="k.hint" class="text-muted-color block mt-1">{{ k.hint }}</small>
-                    </template>
-                </Card>
-            </template>
-            <Skeleton v-for="i in data ? 0 : 4" :key="i" height="7rem" />
-        </div>
+        <section v-if="hero" class="hero-card text-white" :class="{ 'cursor-pointer': hero.to }" @click="hero.to && router.push(hero.to)">
+            <div class="relative z-1 flex flex-col gap-5">
+                <div class="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <div class="text-white/75 font-medium flex items-center gap-2"><i class="pi pi-sparkles" />Patrimonio</div>
+                        <div class="text-4xl sm:text-5xl font-extrabold tracking-tight amount mt-1">{{ hero.netWorth }}</div>
+                        <small class="text-white/70 block mt-1">{{ hero.hint }}</small>
+                    </div>
+                    <div v-if="hero.spentPct !== null" class="spent-pill">
+                        <b class="text-lg sm:text-2xl">{{ hero.spentPct }}%</b>
+                        <span class="text-white/80 text-xs sm:text-sm leading-tight">gastado de<br class="hidden sm:block" /> lo que entró</span>
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2 sm:gap-3">
+                    <div v-for="s in hero.stats" :key="s.label" class="hero-stat">
+                        <span class="flex items-center gap-1.5 text-white/75 text-xs sm:text-sm"><i :class="s.icon" class="text-xs" />{{ s.label }}</span>
+                        <span class="block font-bold text-[0.8rem] sm:text-lg amount mt-0.5 truncate">{{ s.value }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="hero-blob hero-blob-1" />
+            <div class="hero-blob hero-blob-2" />
+        </section>
+        <Skeleton v-else height="12rem" border-radius="24px" />
 
         <div class="grid grid-cols-1 xl:grid-cols-5 gap-4 items-start">
             <Card class="xl:col-span-3">
@@ -267,3 +275,62 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
         </div>
     </div>
 </template>
+
+<style scoped>
+.hero-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1.5rem;
+    padding: 1.5rem;
+    background: var(--brand-gradient);
+    box-shadow: 0 20px 40px -20px rgb(124 58 237 / 0.6);
+}
+@media (min-width: 640px) {
+    .hero-card {
+        padding: 1.75rem 2rem;
+    }
+}
+.hero-stat {
+    background: rgb(255 255 255 / 0.14);
+    border: 1px solid rgb(255 255 255 / 0.2);
+    border-radius: 1rem;
+    padding: 0.65rem 0.8rem;
+    min-width: 0;
+}
+.spent-pill {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.45rem 0.85rem;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.16);
+    border: 1px solid rgb(255 255 255 / 0.22);
+}
+@media (max-width: 639px) {
+    .hero-stat {
+        padding: 0.55rem 0.6rem;
+    }
+}
+.hero-blob {
+    position: absolute;
+    border-radius: 999px;
+    filter: blur(50px);
+    pointer-events: none;
+}
+.hero-blob-1 {
+    width: 16rem;
+    height: 16rem;
+    right: -4rem;
+    top: -6rem;
+    background: #f472b6;
+    opacity: 0.6;
+}
+.hero-blob-2 {
+    width: 12rem;
+    height: 12rem;
+    left: 30%;
+    bottom: -8rem;
+    background: #fbbf24;
+    opacity: 0.3;
+}
+</style>

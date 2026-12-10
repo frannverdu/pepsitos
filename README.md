@@ -1,4 +1,4 @@
-# Finanzas
+# Pepsitos
 
 App personal de gastos al estilo Mobills: cuentas en varias monedas, tarjetas de crédito con resúmenes, cuotas y cotizaciones. Es una web instalable (PWA), así que se usa desde el navegador y se agrega a la pantalla de inicio del celular.
 
@@ -72,9 +72,9 @@ Los tests de integración usan la base de `TEST_DATABASE_URL`: aplican las migra
 `npm start` (en `backend/`) aplica las migraciones, asegura el usuario y levanta el servidor. Si existe `frontend/dist`, el mismo servidor sirve la app, así que alcanza con un solo servicio y una base MySQL (Railway, un VPS, etc.). También hay un `Dockerfile` que hace todo eso:
 
 ```bash
-docker build --build-arg VITE_PRIMEUI_LICENSE=... -t finanzas .
+docker build --build-arg VITE_PRIMEUI_LICENSE=... -t pepsitos .
 docker run -p 3000:3000 -e DATABASE_URL=mysql://... -e JWT_SECRET=... \
-  -e ADMIN_EMAIL=... -e ADMIN_PASSWORD=... finanzas
+  -e ADMIN_EMAIL=... -e ADMIN_PASSWORD=... pepsitos
 ```
 
 Para instalarla en el celular se tiene que servir por HTTPS.

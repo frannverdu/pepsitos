@@ -18,7 +18,7 @@ module.exports = {
     res.json(await suggestionService.suggest(prisma, req.user.id, req.valid.q, { kind: req.valid.kind })),
   exportCsv: async (req, res) => {
     const csv = await service.exportCsv(prisma, req.user.id);
-    res.set('Content-Disposition', `attachment; filename="finanzas-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.set('Content-Disposition', `attachment; filename="pepsitos-${new Date().toISOString().slice(0, 10)}.csv"`);
     res.type('text/csv').send(`﻿${csv}`);
   },
 };

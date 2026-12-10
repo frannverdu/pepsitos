@@ -1,4 +1,5 @@
 <script setup>
+import AuthShell from '@/components/AuthShell.vue';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
 import { CURRENCIES } from '@/utils/format';
@@ -43,54 +44,44 @@ async function submit() {
 </script>
 
 <template>
-    <div class="min-h-screen flex items-center justify-center p-4">
-        <Card class="w-full max-w-sm">
-            <template #title>
-                <div class="flex flex-col items-center gap-3 py-2">
-                    <img src="/icon.svg" alt="" width="56" height="56" />
-                    <span>Crear cuenta</span>
-                </div>
-            </template>
-            <template #content>
-                <Skeleton v-if="mode === null" height="16rem" />
-                <div v-else-if="mode === 'closed'" class="flex flex-col gap-4 text-center">
-                    <p class="m-0 text-muted-color">Por ahora no se pueden crear cuentas nuevas. Pedile una al administrador.</p>
-                    <router-link :to="{ name: 'login' }" class="font-semibold">Volver a entrar</router-link>
-                </div>
-                <form v-else class="flex flex-col gap-4" @submit.prevent="submit">
-                    <div class="flex flex-col gap-2">
-                        <label for="r-name">Nombre</label>
-                        <InputText id="r-name" v-model="form.name" autocomplete="name" required autofocus />
-                    </div>
-                    <div class="flex flex-col gap-2">
-                        <label for="r-email">Email</label>
-                        <InputText id="r-email" v-model="form.email" type="email" autocomplete="username" required />
-                    </div>
-                    <div class="flex flex-col gap-2">
-                        <label for="r-password">Contraseña</label>
-                        <Password inputId="r-password" v-model="form.password" :feedback="false" toggleMask fluid autocomplete="new-password" required />
-                        <small class="text-muted-color">Al menos 6 caracteres.</small>
-                    </div>
-                    <div class="flex flex-col gap-2">
-                        <label for="r-repeat">Repetir contraseña</label>
-                        <Password inputId="r-repeat" v-model="form.repeat" :feedback="false" toggleMask fluid autocomplete="new-password" required />
-                    </div>
-                    <div class="flex flex-col gap-2">
-                        <label for="r-currency">Moneda principal</label>
-                        <Select inputId="r-currency" v-model="form.baseCurrency" :options="CURRENCIES" fluid />
-                        <small class="text-muted-color">En la que se suman los totales. Podés cargar gastos en cualquier moneda.</small>
-                    </div>
-                    <div v-if="mode === 'code'" class="flex flex-col gap-2">
-                        <label for="r-code">Código de invitación</label>
-                        <InputText id="r-code" v-model="form.code" required autocomplete="off" />
-                    </div>
-                    <Message v-if="error" severity="error" size="small">{{ error }}</Message>
-                    <Button type="submit" label="Crear cuenta" :loading="loading" />
-                    <p class="text-center text-sm text-muted-color m-0">
-                        ¿Ya tenés cuenta? <router-link :to="{ name: 'login', query: route.query }" class="font-semibold">Entrá</router-link>
-                    </p>
-                </form>
-            </template>
-        </Card>
-    </div>
+    <AuthShell title="Creá tu cuenta" subtitle="En un minuto ya estás cargando tus gastos.">
+        <Skeleton v-if="mode === null" height="16rem" />
+        <div v-else-if="mode === 'closed'" class="flex flex-col gap-4 text-center">
+            <p class="m-0 text-muted-color">Por ahora no se pueden crear cuentas nuevas. Pedile una al administrador.</p>
+            <router-link :to="{ name: 'login' }" class="font-bold text-primary no-underline">Volver a entrar</router-link>
+        </div>
+        <form v-else class="flex flex-col gap-4" @submit.prevent="submit">
+            <div class="flex flex-col gap-2">
+                <label class="font-medium" for="r-name">Nombre</label>
+                <InputText id="r-name" v-model="form.name" autocomplete="name" required autofocus />
+            </div>
+            <div class="flex flex-col gap-2">
+                <label class="font-medium" for="r-email">Email</label>
+                <InputText id="r-email" v-model="form.email" type="email" autocomplete="username" required />
+            </div>
+            <div class="flex flex-col gap-2">
+                <label class="font-medium" for="r-password">Contraseña</label>
+                <Password inputId="r-password" v-model="form.password" :feedback="false" toggleMask fluid autocomplete="new-password" required />
+                <small class="text-muted-color">Al menos 6 caracteres.</small>
+            </div>
+            <div class="flex flex-col gap-2">
+                <label class="font-medium" for="r-repeat">Repetir contraseña</label>
+                <Password inputId="r-repeat" v-model="form.repeat" :feedback="false" toggleMask fluid autocomplete="new-password" required />
+            </div>
+            <div class="flex flex-col gap-2">
+                <label class="font-medium" for="r-currency">Moneda principal</label>
+                <Select inputId="r-currency" v-model="form.baseCurrency" :options="CURRENCIES" fluid />
+                <small class="text-muted-color">En la que se suman los totales. Podés cargar gastos en cualquier moneda.</small>
+            </div>
+            <div v-if="mode === 'code'" class="flex flex-col gap-2">
+                <label class="font-medium" for="r-code">Código de invitación</label>
+                <InputText id="r-code" v-model="form.code" required autocomplete="off" />
+            </div>
+            <Message v-if="error" severity="error" size="small">{{ error }}</Message>
+            <Button type="submit" label="Crear cuenta" icon="pi pi-arrow-right" iconPos="right" size="large" class="btn-brand mt-2" :loading="loading" />
+            <p class="text-center text-sm text-muted-color m-0">
+                ¿Ya tenés cuenta? <router-link :to="{ name: 'login', query: route.query }" class="font-bold text-primary no-underline">Entrá</router-link>
+            </p>
+        </form>
+    </AuthShell>
 </template>

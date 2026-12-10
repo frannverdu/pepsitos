@@ -1,5 +1,5 @@
 {
-  "name": "finanzas-frontend",
+  "name": "pepsitos-frontend",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@primeuix/themes": "^3.0.0",
     "apexcharts": "^7.1.0",
     "pdfjs-dist": "^6.5.438",

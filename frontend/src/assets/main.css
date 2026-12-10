@@ -2,22 +2,102 @@
 @plugin 'tailwindcss-primeui';
 @custom-variant dark (&:where(.app-dark, .app-dark *));
 
+:root {
+    --brand-from: #7c3aed;
+    --brand-to: #db2777;
+    --brand-gradient: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 45%, #db2777 100%);
+    --app-bg: #f6f5fb;
+}
+
+.app-dark {
+    --app-bg: #0c0a14;
+}
+
 html {
     font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 }
 
 body {
     margin: 0;
-    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    background: var(--p-surface-50);
+    font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background: var(--app-bg);
     color: var(--p-text-color);
 }
 
-.app-dark body {
-    background: var(--p-surface-950);
+h1,
+h2,
+h3,
+.p-card-title,
+.p-dialog-title {
+    letter-spacing: -0.015em;
 }
 
 .amount {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+}
+
+/* Marca */
+.brand-gradient {
+    background: var(--brand-gradient);
+}
+.brand-text {
+    background: var(--brand-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+/* Tarjetas: borde sutil además de la sombra (se ve mejor sobre el fondo lila). */
+.p-card {
+    border: 1px solid color-mix(in srgb, var(--p-surface-200) 70%, transparent);
+}
+.app-dark .p-card {
+    border-color: color-mix(in srgb, var(--p-surface-700) 60%, transparent);
+}
+
+/* Botón principal con el degradé de la marca. */
+.btn-brand.p-button:not(.p-button-text):not(.p-button-outlined) {
+    background: var(--brand-gradient);
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 8px 20px -6px rgb(124 58 237 / 0.55);
+}
+.btn-brand.p-button:not(:disabled):hover {
+    filter: brightness(1.06);
+    background: var(--brand-gradient);
+    border-color: transparent;
+    color: #fff;
+}
+
+/* Ícono redondo de color para KPIs y listas. */
+.icon-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.75rem;
+    flex-shrink: 0;
+}
+
+@keyframes fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+.fade-up {
+    animation: fade-up 0.35s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+    .fade-up {
+        animation: none;
+    }
 }

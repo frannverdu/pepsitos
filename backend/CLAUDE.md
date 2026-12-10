@@ -1,4 +1,4 @@
-# Backend — Finanzas
+# Backend — Pepsitos
 
 Express 5 + Prisma + MySQL. Estructura: `routes/` (auth y validación) → `controllers/` (finitos) → `services/` (lógica, reciben `prisma` como primer parámetro).
 
