@@ -7,16 +7,19 @@
     "dev": "nodemon src/index.js",
     "start": "prisma migrate deploy && node prisma/ensure-users.js && node src/index.js",
     "test": "jest --runInBand",
-    "migrate": "prisma migrate dev"
+    "migrate": "prisma migrate dev",
+    "vapid": "web-push generate-vapid-keys"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0",
     "@prisma/client": "6.19.3",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "joi": "^18.2.5",
-    "jsonwebtoken": "^9.0.3"
+    "jsonwebtoken": "^9.0.3",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "jest": "^30.5.0",

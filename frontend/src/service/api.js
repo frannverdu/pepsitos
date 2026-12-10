@@ -36,6 +36,7 @@ export const apiService = {
     login: (email, password) => request('/auth/login', { method: 'POST', body: { email, password } }),
     getMe: () => request('/auth/me'),
     updateMe: (data) => request('/auth/me', { method: 'PATCH', body: data }),
+    changePassword: (current, password) => request('/auth/me/password', { method: 'POST', body: { current, password } }),
 
     // Resumen del mes
     getSummary: (month) => request(`/summary${qs({ month })}`),
@@ -67,6 +68,54 @@ export const apiService = {
     createTransaction: (data) => request('/transactions', { method: 'POST', body: data }),
     updateTransaction: (id, data, scope) => request(`/transactions/${id}${qs({ scope })}`, { method: 'PATCH', body: data }),
     deleteTransaction: (id, scope) => request(`/transactions/${id}${qs({ scope })}`, { method: 'DELETE' }),
+    // Descripciones anteriores parecidas, con su categoría, cuenta y monto.
+    getSuggestions: (q, kind) => request(`/transactions/suggestions${qs({ q, kind })}`),
+
+    // Gastos e ingresos fijos
+    getRecurring: () => request('/recurring'),
+    createRecurring: (data) => request('/recurring', { method: 'POST', body: data }),
+    updateRecurring: (id, data) => request(`/recurring/${id}`, { method: 'PATCH', body: data }),
+    deleteRecurring: (id) => request(`/recurring/${id}`, { method: 'DELETE' }),
+    registerRecurring: (id, data = {}) => request(`/recurring/${id}/register`, { method: 'POST', body: data }),
+    skipRecurring: (id) => request(`/recurring/${id}/skip`, { method: 'POST', body: {} }),
+
+    // Metas de ahorro
+    getGoals: () => request('/goals'),
+    createGoal: (data) => request('/goals', { method: 'POST', body: data }),
+    updateGoal: (id, data) => request(`/goals/${id}`, { method: 'PATCH', body: data }),
+    deleteGoal: (id) => request(`/goals/${id}`, { method: 'DELETE' }),
+    addContribution: (id, data) => request(`/goals/${id}/contributions`, { method: 'POST', body: data }),
+    deleteContribution: (id, cid) => request(`/goals/${id}/contributions/${cid}`, { method: 'DELETE' }),
+
+    // Patrimonio (beta)
+    getAssets: () => request('/assets'),
+    getAssetsOverview: () => request('/assets/overview'),
+    getAsset: (id) => request(`/assets/${id}`),
+    createAsset: (data) => request('/assets', { method: 'POST', body: data }),
+    updateAsset: (id, data) => request(`/assets/${id}`, { method: 'PATCH', body: data }),
+    deleteAsset: (id) => request(`/assets/${id}`, { method: 'DELETE' }),
+    deleteValuation: (id, date) => request(`/assets/${id}/valuations/${date}`, { method: 'DELETE' }),
+
+    // Reportes
+    getEvolution: (params) => request(`/reports/evolution${qs(params)}`),
+
+    // Recordatorios y notificaciones
+    getReminders: () => request('/reminders'),
+    getPushStatus: () => request('/reminders/push'),
+    pushSubscribe: (sub) => request('/reminders/push/subscribe', { method: 'POST', body: sub }),
+    pushUnsubscribe: (endpoint) => request('/reminders/push/unsubscribe', { method: 'POST', body: { endpoint } }),
+    pushTest: () => request('/reminders/push/test', { method: 'POST', body: {} }),
+
+    // Importar resumen de tarjeta
+    getImportStatus: () => request('/import'),
+    importPreview: (data) => request('/import/preview', { method: 'POST', body: data }),
+    importCommit: (data) => request('/import/commit', { method: 'POST', body: data }),
+
+    // Usuarios (solo administradores)
+    getUsers: () => request('/users'),
+    createUser: (data) => request('/users', { method: 'POST', body: data }),
+    updateUser: (id, data) => request(`/users/${id}`, { method: 'PATCH', body: data }),
+    deleteUser: (id) => request(`/users/${id}`, { method: 'DELETE' }),
 
     // Cotizaciones
     getRates: () => request('/rates'),

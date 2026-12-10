@@ -9,6 +9,8 @@ const errorHandler = require('./middleware/errorHandler');
 const app = express();
 
 app.use(cors());
+// El importador recibe PDF y fotos en base64: necesita un cuerpo más grande.
+app.use('/api/import', express.json({ limit: '25mb' }));
 app.use(express.json({ limit: '1mb' }));
 
 app.use('/api/auth', require('./routes/authRoutes'));
@@ -18,6 +20,13 @@ app.use('/api/categories', require('./routes/categoryRoutes'));
 app.use('/api/transactions', require('./routes/transactionRoutes'));
 app.use('/api/rates', require('./routes/rateRoutes'));
 app.use('/api/summary', require('./routes/summaryRoutes'));
+app.use('/api/recurring', require('./routes/recurringRoutes'));
+app.use('/api/goals', require('./routes/goalRoutes'));
+app.use('/api/assets', require('./routes/assetRoutes'));
+app.use('/api/reports', require('./routes/reportRoutes'));
+app.use('/api/reminders', require('./routes/reminderRoutes'));
+app.use('/api/users', require('./routes/userRoutes'));
+app.use('/api/import', require('./routes/importRoutes'));
 app.use('/api', (req, res) => res.status(404).json({ error: 'No encontrado' }));
 
 // Si existe la app compilada (frontend/dist), la sirve el mismo servidor.

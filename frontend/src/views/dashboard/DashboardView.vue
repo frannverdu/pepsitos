@@ -70,12 +70,23 @@ const kpis = computed(() => {
     const base = d.baseCurrency;
     const balance = d.income - d.expense;
     return [
-        { label: 'Patrimonio', value: money(d.netWorth, base), hint: `Cuentas ${money(d.assets, base)} − tarjetas ${money(d.cardDebt, base)}`, icon: 'pi pi-building-columns', color: 'text-primary' },
+        {
+            label: 'Patrimonio',
+            value: money(d.netWorth, base),
+            hint: `Cuentas ${money(d.assets, base)}${d.investments ? ` + inversiones ${money(d.investments, base)}` : ''} − tarjetas ${money(d.cardDebt, base)}`,
+            icon: 'pi pi-building-columns',
+            color: 'text-primary',
+            to: d.investments ? '/patrimonio' : null
+        },
         { label: 'Ingresos del mes', value: money(d.income, base), icon: 'pi pi-arrow-down-left', color: 'text-green-500' },
         { label: 'Gastos del mes', value: money(d.expense, base), icon: 'pi pi-arrow-up-right', color: 'text-red-500' },
         { label: 'Balance del mes', value: money(balance, base), icon: 'pi pi-wave-pulse', color: balance >= 0 ? 'text-green-500' : 'text-red-500' }
     ];
 });
+
+// Detalle por subcategoría: se abre tocando la categoría.
+const open = ref(null);
+const hasDetail = (c) => c.children.length > 1 || (c.children[0] && c.children[0].name !== 'General');
 
 const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.status);
 </script>
@@ -108,7 +119,7 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
 
         <div class="grid grid-cols-2 xl:grid-cols-4 gap-4">
             <template v-if="data">
-                <Card v-for="k in kpis" :key="k.label">
+                <Card v-for="k in kpis" :key="k.label" :class="{ 'cursor-pointer': k.to }" @click="k.to && router.push(k.to)">
                     <template #content>
                         <div class="flex items-start justify-between gap-2">
                             <span class="text-muted-color text-sm">{{ k.label }}</span>
@@ -131,16 +142,28 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
                         <VueApexCharts type="donut" height="280" :options="chart.options" :series="chart.series" />
                         <ul class="list-none p-0 m-0 flex flex-col gap-3">
                             <li v-for="c in data.byCategory" :key="c.categoryId ?? 'none'">
-                                <router-link
-                                    :to="{ path: '/movimientos', query: { mes: month, categoria: c.categoryId ?? undefined } }"
-                                    class="flex flex-col gap-1 no-underline text-color hover:bg-emphasis rounded-md p-1 -m-1"
+                                <button
+                                    type="button"
+                                    class="flex flex-col gap-1 w-full text-left border-0 bg-transparent text-color hover:bg-emphasis rounded-md p-1 -m-1 cursor-pointer"
+                                    @click="hasDetail(c) ? (open = open === c.categoryId ? null : c.categoryId) : router.push({ path: '/movimientos', query: { mes: month, categoria: c.categoryId ?? undefined } })"
                                 >
-                                    <div class="flex justify-between gap-2">
-                                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full" :style="{ background: c.color }" />{{ c.name }}</span>
+                                    <div class="flex justify-between gap-2 w-full">
+                                        <span class="flex items-center gap-2">
+                                            <span class="w-3 h-3 rounded-full" :style="{ background: c.color }" />{{ c.name }}
+                                            <i v-if="hasDetail(c)" class="pi text-xs text-muted-color" :class="open === c.categoryId ? 'pi-chevron-up' : 'pi-chevron-down'" />
+                                        </span>
                                         <span class="amount font-semibold">{{ money(c.total, data.baseCurrency) }}</span>
                                     </div>
-                                    <ProgressBar :value="Math.round((c.total / data.expense) * 100)" :showValue="false" style="height: 0.4rem" :pt="{ value: { style: { background: c.color } } }" />
-                                </router-link>
+                                    <ProgressBar :value="Math.round((c.total / data.expense) * 100)" :showValue="false" class="w-full" style="height: 0.4rem" :pt="{ value: { style: { background: c.color } } }" />
+                                </button>
+                                <ul v-if="open === c.categoryId" class="list-none pl-5 m-0 mt-2 flex flex-col gap-1 text-sm">
+                                    <li v-for="sub in c.children" :key="sub.categoryId ?? 'none'">
+                                        <router-link :to="{ path: '/movimientos', query: { mes: month, categoria: sub.categoryId ?? undefined } }" class="flex justify-between no-underline text-color hover:underline">
+                                            <span class="text-muted-color">{{ sub.name }}</span>
+                                            <span class="amount">{{ money(sub.total, data.baseCurrency) }} <span class="text-muted-color">· {{ Math.round((sub.total / c.total) * 100) }}%</span></span>
+                                        </router-link>
+                                    </li>
+                                </ul>
                             </li>
                         </ul>
                     </div>

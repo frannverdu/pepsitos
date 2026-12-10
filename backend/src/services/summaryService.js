@@ -9,6 +9,8 @@ const round2 = (n) => Math.round(n * 100) / 100;
 // Resumen del mes: patrimonio, ingresos, gastos por categoría, cuentas y tarjetas.
 // Todo se convierte a la moneda principal del usuario.
 async function monthly(prisma, user, month = monthOf(today())) {
+  // Primero se cargan los gastos fijos automáticos que ya vencieron.
+  await require('./recurringService').processDue(prisma, user.id);
   const base = user.baseCurrency;
   const { convert, missing } = await rateService.converter(prisma, user.id, base);
 
@@ -23,7 +25,10 @@ async function monthly(prisma, user, month = monthOf(today())) {
       kind: { in: ['expense', 'income'] },
       date: { gte: toDate(`${month}-01`), lte: toDate(lastDayOfMonth(month)) },
     },
-    select: { kind: true, amount: true, currency: true, date: true, categoryId: true, category: { select: { name: true, color: true } } },
+    select: {
+      kind: true, amount: true, currency: true, date: true, categoryId: true,
+      category: { select: { name: true, color: true, parentId: true, parent: { select: { name: true, color: true } } } },
+    },
   });
   let income = 0;
   let expense = 0;
@@ -35,15 +40,26 @@ async function monthly(prisma, user, month = monthOf(today())) {
       continue;
     }
     expense += v;
-    const key = r.categoryId ?? 'none';
-    const c = byCategory.get(key) ?? {
+    // Se agrupa por la categoría de arriba, con el detalle por subcategoría.
+    const cat = r.category;
+    const topId = cat?.parentId ?? r.categoryId ?? 'none';
+    const top = byCategory.get(topId) ?? {
+      categoryId: cat?.parentId ?? r.categoryId,
+      name: cat?.parent?.name ?? cat?.name ?? 'Sin categoría',
+      color: cat?.parent?.color ?? cat?.color ?? '#94a3b8',
+      total: 0,
+      children: new Map(),
+    };
+    top.total += v;
+    const subKey = r.categoryId ?? 'none';
+    const sub = top.children.get(subKey) ?? {
       categoryId: r.categoryId,
-      name: r.category?.name ?? 'Sin categoría',
-      color: r.category?.color ?? '#94a3b8',
+      name: cat?.parentId ? cat.name : 'General',
       total: 0,
     };
-    c.total += v;
-    byCategory.set(key, c);
+    sub.total += v;
+    top.children.set(subKey, sub);
+    byCategory.set(topId, top);
   }
 
   // Deuda de tarjetas: lo consumido menos reintegros y pagos, por moneda.
@@ -63,15 +79,23 @@ async function monthly(prisma, user, month = monthOf(today())) {
   const cardDebt = Object.entries(debt).reduce((s, [cur, v]) => s + convert(v, cur), 0);
 
   const assets = accounts.reduce((s, a) => s + a.balanceBase, 0);
+  const investments = await require('./assetService').totalIn(prisma, user.id, convert);
   return {
     month,
     baseCurrency: base,
     assets: round2(assets),
     cardDebt: round2(cardDebt),
-    netWorth: round2(assets - cardDebt),
+    investments: round2(investments),
+    netWorth: round2(assets + investments - cardDebt),
     income: round2(income),
     expense: round2(expense),
-    byCategory: [...byCategory.values()].map((c) => ({ ...c, total: round2(c.total) })).sort((a, b) => b.total - a.total),
+    byCategory: [...byCategory.values()]
+      .map((c) => ({
+        ...c,
+        total: round2(c.total),
+        children: [...c.children.values()].map((x) => ({ ...x, total: round2(x.total) })).sort((a, b) => b.total - a.total),
+      }))
+      .sort((a, b) => b.total - a.total),
     accounts,
     cards,
     missingRates: [...missing],

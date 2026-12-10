@@ -1,19 +1,19 @@
 <script setup>
-import ColorPicker from '@/components/ColorPicker.vue';
+import CategoriesTab from './CategoriesTab.vue';
+import NotificationsTab from './NotificationsTab.vue';
+import UsersTab from './UsersTab.vue';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
 import { useCatalog } from '@/service/catalog';
-import { COLORS, CURRENCIES, shortDate, toDateStr } from '@/utils/format';
-import { useConfirm } from 'primevue/useconfirm';
+import { CURRENCIES, shortDate, toDateStr } from '@/utils/format';
 import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 const route = useRoute();
 const toast = useToast();
-const confirm = useConfirm();
 const { user, setUser } = useAuthStore();
-const { catalog, reload } = useCatalog();
+const { reload } = useCatalog();
 
 const tab = ref(route.query.tab ?? 'general');
 
@@ -56,44 +56,17 @@ async function deleteRate(r) {
     await reload();
 }
 
-// Categorías
-const catForm = ref({ name: '', kind: 'expense', color: COLORS[0] });
-const editingCat = ref(null);
-const KINDS = [
-    { label: 'Gasto', value: 'expense' },
-    { label: 'Ingreso', value: 'income' }
-];
-async function addCategory() {
+// Contraseña
+const pass = ref({ current: '', password: '', repeat: '' });
+async function changePassword() {
+    if (pass.value.password !== pass.value.repeat) return toast.add({ severity: 'warn', summary: 'Las contraseñas nuevas no coinciden', life: 3000 });
     try {
-        await apiService.createCategory(catForm.value);
-        catForm.value = { name: '', kind: catForm.value.kind, color: COLORS[0] };
-        await reload();
+        await apiService.changePassword(pass.value.current, pass.value.password);
+        pass.value = { current: '', password: '', repeat: '' };
+        toast.add({ severity: 'success', summary: 'Contraseña cambiada', life: 2500 });
     } catch (err) {
         toast.add({ severity: 'error', summary: err.message, life: 3000 });
     }
-}
-async function saveCategory() {
-    const c = editingCat.value;
-    await apiService.updateCategory(c.id, { name: c.name, color: c.color });
-    editingCat.value = null;
-    await reload();
-}
-async function toggleCategory(c) {
-    await apiService.updateCategory(c.id, { archived: !c.archived });
-    await reload();
-}
-function deleteCategory(c) {
-    confirm.require({
-        header: 'Borrar categoría',
-        message: `¿Borrar ${c.name}? Los movimientos quedan sin categoría. Si solo querés ocultarla, archivala.`,
-        icon: 'pi pi-trash',
-        acceptProps: { label: 'Borrar', severity: 'danger' },
-        rejectProps: { label: 'Cancelar', severity: 'secondary', outlined: true },
-        accept: async () => {
-            await apiService.deleteCategory(c.id);
-            await reload();
-        }
-    });
 }
 
 onMounted(loadRates);
@@ -103,11 +76,13 @@ watch(baseCurrency, (v, old) => old && v !== old && saveBase(v));
 <template>
     <Card :pt="{ body: { class: 'p-0!' } }" class="overflow-hidden">
         <template #content>
-            <Tabs v-model:value="tab">
+            <Tabs v-model:value="tab" scrollable>
                 <TabList>
                     <Tab value="general"><i class="pi pi-sliders-h mr-2" />General</Tab>
                     <Tab value="categories"><i class="pi pi-tags mr-2" />Categorías</Tab>
                     <Tab value="rates"><i class="pi pi-dollar mr-2" />Cotizaciones</Tab>
+                    <Tab value="notifications"><i class="pi pi-bell mr-2" />Avisos</Tab>
+                    <Tab v-if="user?.isAdmin" value="users"><i class="pi pi-users mr-2" />Usuarios</Tab>
                 </TabList>
                 <TabPanels>
                     <TabPanel value="general">
@@ -121,37 +96,18 @@ watch(baseCurrency, (v, old) => old && v !== old && saveBase(v));
                                 <label>Exportar</label>
                                 <Button label="Descargar movimientos (CSV)" icon="pi pi-download" severity="secondary" outlined class="self-start" @click="exportCsv" />
                             </div>
+                            <form class="flex flex-col gap-3" @submit.prevent="changePassword">
+                                <label class="font-medium">Cambiar contraseña</label>
+                                <Password v-model="pass.current" placeholder="Contraseña actual" :feedback="false" toggleMask required fluid />
+                                <Password v-model="pass.password" placeholder="Contraseña nueva" :feedback="false" toggleMask required fluid />
+                                <Password v-model="pass.repeat" placeholder="Repetir la nueva" :feedback="false" toggleMask required fluid />
+                                <Button type="submit" label="Cambiar" icon="pi pi-key" severity="secondary" class="self-start" />
+                            </form>
                         </div>
                     </TabPanel>
 
                     <TabPanel value="categories">
-                        <form class="flex flex-wrap items-end gap-3 mb-4" @submit.prevent="addCategory">
-                            <div class="flex flex-col gap-2 grow">
-                                <label for="cat-name">Nueva categoría</label>
-                                <InputText id="cat-name" v-model="catForm.name" required fluid />
-                            </div>
-                            <SelectButton v-model="catForm.kind" :options="KINDS" optionLabel="label" optionValue="value" :allowEmpty="false" />
-                            <ColorPicker v-model="catForm.color" />
-                            <Button type="submit" label="Agregar" icon="pi pi-plus" />
-                        </form>
-                        <DataTable :value="catalog.categories" dataKey="id" size="small" :rowClass="(c) => (c.archived ? 'opacity-50' : '')" rowGroupMode="subheader" groupRowsBy="kind">
-                            <template #groupheader="{ data }">
-                                <span class="font-semibold">{{ data.kind === 'expense' ? 'Gastos' : 'Ingresos' }}</span>
-                            </template>
-                            <Column field="kind" header="" class="hidden" />
-                            <Column header="Nombre">
-                                <template #body="{ data }">
-                                    <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full" :style="{ background: data.color }" />{{ data.name }}</span>
-                                </template>
-                            </Column>
-                            <Column headerClass="w-36" bodyClass="text-right">
-                                <template #body="{ data }">
-                                    <Button icon="pi pi-pencil" text rounded severity="secondary" v-tooltip="'Editar'" @click="editingCat = { ...data }" />
-                                    <Button :icon="data.archived ? 'pi pi-replay' : 'pi pi-eye-slash'" text rounded severity="secondary" v-tooltip="data.archived ? 'Reactivar' : 'Archivar'" @click="toggleCategory(data)" />
-                                    <Button icon="pi pi-trash" text rounded severity="danger" v-tooltip="'Borrar'" @click="deleteCategory(data)" />
-                                </template>
-                            </Column>
-                        </DataTable>
+                        <CategoriesTab />
                     </TabPanel>
 
                     <TabPanel value="rates">
@@ -185,19 +141,14 @@ watch(baseCurrency, (v, old) => old && v !== old && saveBase(v));
                             </Column>
                         </DataTable>
                     </TabPanel>
+                    <TabPanel value="notifications">
+                        <NotificationsTab />
+                    </TabPanel>
+                    <TabPanel v-if="user?.isAdmin" value="users">
+                        <UsersTab />
+                    </TabPanel>
                 </TabPanels>
             </Tabs>
         </template>
     </Card>
-
-    <Dialog :visible="Boolean(editingCat)" modal header="Editar categoría" class="w-full max-w-sm" @update:visible="(v) => !v && (editingCat = null)">
-        <form v-if="editingCat" class="flex flex-col gap-4" @submit.prevent="saveCategory">
-            <InputText v-model="editingCat.name" required fluid autofocus />
-            <ColorPicker v-model="editingCat.color" />
-            <div class="flex justify-end gap-2">
-                <Button label="Cancelar" severity="secondary" outlined @click="editingCat = null" />
-                <Button type="submit" label="Guardar" icon="pi pi-check" />
-            </div>
-        </form>
-    </Dialog>
 </template>

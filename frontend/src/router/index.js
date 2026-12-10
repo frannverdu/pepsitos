@@ -16,6 +16,11 @@ const router = createRouter({
                 { path: '/tarjetas/:id', name: 'card', meta: { title: 'Tarjeta' }, component: () => import('@/views/cards/CardDetail.vue') },
                 { path: '/tarjetas/:id/:month', name: 'statement', meta: { title: 'Resumen de tarjeta' }, component: () => import('@/views/cards/StatementDetail.vue') },
                 { path: '/cuentas', name: 'accounts', meta: { title: 'Cuentas' }, component: () => import('@/views/accounts/AccountList.vue') },
+                { path: '/recurrentes', name: 'recurring', meta: { title: 'Gastos fijos' }, component: () => import('@/views/recurring/RecurringList.vue') },
+                { path: '/metas', name: 'goals', meta: { title: 'Metas de ahorro' }, component: () => import('@/views/goals/GoalList.vue') },
+                { path: '/patrimonio', name: 'assets', meta: { title: 'Patrimonio' }, component: () => import('@/views/assets/AssetList.vue') },
+                { path: '/reportes', name: 'reports', meta: { title: 'Reportes' }, component: () => import('@/views/reports/ReportsView.vue') },
+                { path: '/importar', name: 'import', meta: { title: 'Importar resumen' }, component: () => import('@/views/import/ImportView.vue') },
                 { path: '/ajustes', name: 'settings', meta: { title: 'Ajustes' }, component: () => import('@/views/settings/SettingsView.vue') }
             ]
         },

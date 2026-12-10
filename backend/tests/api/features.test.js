@@ -1,0 +1,273 @@
+// Funciones agregadas después: subcategorías, sugerencias, gastos fijos, metas,
+// patrimonio, reportes, recordatorios, importador y usuarios. Mismo esquema que
+// flow.test.js: usuarios propios que se borran al terminar.
+require('dotenv').config({ quiet: true });
+const { execSync } = require('node:child_process');
+const path = require('node:path');
+
+const TEST_DB = process.env.TEST_DATABASE_URL;
+const describeDb = TEST_DB ? describe : describe.skip;
+if (TEST_DB) {
+  process.env.DATABASE_URL = TEST_DB;
+  process.env.JWT_SECRET = 'test-secret';
+  delete process.env.ANTHROPIC_API_KEY;
+  delete process.env.VAPID_PUBLIC_KEY;
+}
+
+const request = require('supertest');
+const bcrypt = require('bcrypt');
+const { addMonths, addMonthsToDate, monthOf, today } = require('../../src/utils/dates');
+
+describeDb('Funciones nuevas contra MySQL', () => {
+  let app;
+  let prisma;
+  const tokens = {};
+  const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+  const emails = { admin: `admin-${run}@test.local`, yo: `yo2-${run}@test.local` };
+  let as = 'yo';
+  const auth = (r) => r.set('Authorization', `Bearer ${tokens[as]}`);
+  const api = {
+    get: (p) => auth(request(app).get(p)),
+    post: (p, b) => auth(request(app).post(p)).send(b),
+    patch: (p, b) => auth(request(app).patch(p)).send(b),
+    del: (p) => auth(request(app).delete(p)),
+  };
+  let cats;
+  let bank;
+  let card;
+  const cat = (name) => cats.find((c) => c.name === name);
+
+  beforeAll(async () => {
+    execSync('npx prisma migrate deploy', {
+      cwd: path.join(__dirname, '../..'),
+      env: { ...process.env, DATABASE_URL: TEST_DB },
+      stdio: 'ignore',
+    });
+    app = require('../../src/app');
+    prisma = require('../../src/utils/prisma');
+    const { ensureDefaults } = require('../../src/services/categoryService');
+    const passwordHash = await bcrypt.hash('secreta', 4);
+    for (const [k, email] of Object.entries(emails)) {
+      const u = await prisma.user.create({ data: { email, name: k, passwordHash, isAdmin: k === 'admin' } });
+      await ensureDefaults(prisma, u.id);
+      tokens[k] = (await request(app).post('/api/auth/login').send({ email, password: 'secreta' })).body.token;
+    }
+    cats = (await api.get('/api/categories')).body;
+    bank = (await api.post('/api/accounts', { name: 'Banco', currency: 'ARS', initialBalance: 500000 })).body;
+    card = (await api.post('/api/cards', { name: 'Visa', closingDay: 25, dueDay: 5, creditLimit: 1000000 })).body;
+  }, 120000);
+
+  afterAll(async () => {
+    await prisma?.user.deleteMany({ where: { email: { contains: run } } });
+    await prisma?.$disconnect();
+  });
+
+  test('subcategorías: árbol, filtro y resumen agrupado', async () => {
+    const comida = cat('Comida');
+    const sup = cat('Supermercado');
+    expect(sup.parentId).toBe(comida.id);
+    expect(sup.parentName).toBe('Comida');
+
+    const sub = (await api.post('/api/categories', { name: 'Verdulería', parentId: comida.id })).body;
+    expect(sub.kind).toBe('expense');
+    // No se puede anidar más de un nivel.
+    expect((await api.post('/api/categories', { name: 'X', parentId: sub.id })).status).toBe(400);
+
+    const month = monthOf(today());
+    await api.post('/api/transactions', { kind: 'expense', accountId: bank.id, amount: 1000, description: 'Verdu del barrio', categoryId: sub.id });
+    await api.post('/api/transactions', { kind: 'expense', accountId: bank.id, amount: 3000, description: 'Coto', categoryId: sup.id });
+
+    const list = (await api.get(`/api/transactions?month=${month}&categoryId=${comida.id}`)).body;
+    expect(list.length).toBe(2);
+    expect(list.find((t) => t.description === 'Coto').categoryParentName).toBe('Comida');
+
+    const sum = (await api.get(`/api/summary?month=${month}`)).body;
+    const top = sum.byCategory.find((c) => c.name === 'Comida');
+    expect(top.total).toBe(4000);
+    expect(top.children.map((c) => c.name)).toEqual(['Supermercado', 'Verdulería']);
+
+    // Al borrar la subcategoría sus movimientos pasan a la de arriba.
+    expect((await api.del(`/api/categories/${sub.id}`)).status).toBe(204);
+    const after = (await api.get(`/api/transactions?month=${month}&q=verdu`)).body;
+    expect(after[0].categoryId).toBe(comida.id);
+    cats = (await api.get('/api/categories')).body;
+  });
+
+  test('sugerencias por descripción', async () => {
+    const r = (await api.get('/api/transactions/suggestions?q=cot')).body;
+    expect(r[0].description).toBe('Coto');
+    expect(r[0].categoryName).toBe('Supermercado');
+    expect(r[0].accountId).toBe(bank.id);
+    expect((await api.get('/api/transactions/suggestions?q=COTO SUC 12')).body[0].categoryName).toBe('Supermercado');
+  });
+
+  test('gastos fijos: automáticos atrasados, pendientes, registrar y saltear', async () => {
+    const t = today();
+    const start = addMonthsToDate(t, -2);
+    // Suscripción en dólares en la tarjeta, automática, empezó hace dos meses: se cargan 3.
+    const netflix = (await api.post('/api/recurring', {
+      description: 'Netflix', amount: 12.99, currency: 'USD', cardId: card.id, categoryId: cat('Suscripciones').id, nextDate: start,
+    })).body;
+    expect(netflix.currency).toBe('USD');
+    expect(netflix.nextDate).toBe(addMonthsToDate(t, 1).slice(0, 8) + netflix.nextDate.slice(8));
+    const txs = await prisma.transaction.findMany({ where: { recurringId: netflix.id }, orderBy: { date: 'asc' } });
+    expect(txs.length).toBe(3);
+    expect(txs.every((x) => x.currency === 'USD' && x.cardId === card.id)).toBe(true);
+
+    // Alquiler manual: queda pendiente y se registra con otro monto.
+    const rent = (await api.post('/api/recurring', {
+      description: 'Alquiler', amount: 300000, accountId: bank.id, nextDate: t, autoCreate: false, categoryId: cat('Hogar').id,
+    })).body;
+    expect(rent.due).toBe(true);
+    const reminders = (await api.get('/api/reminders')).body;
+    expect(reminders.some((r) => r.recurringId === rent.id)).toBe(true);
+    const reg = await api.post(`/api/recurring/${rent.id}/register`, { amount: 310000 });
+    expect(reg.status).toBe(201);
+    expect(Number(reg.body[0].amount)).toBe(310000);
+    const list = (await api.get('/api/recurring')).body;
+    const rentAfter = list.find((r) => r.id === rent.id);
+    expect(rentAfter.due).toBe(false);
+    expect(rentAfter.nextDate).toBe(addMonthsToDate(t, 1));
+
+    const skipped = (await api.post(`/api/recurring/${rent.id}/skip`)).body;
+    expect(skipped.nextDate).toBe(addMonthsToDate(t, 2));
+
+    // Con fecha de fin pasada se termina.
+    const old = (await api.post('/api/recurring', {
+      description: 'Gimnasio', amount: 20000, accountId: bank.id, nextDate: addMonthsToDate(t, -3), endDate: addMonthsToDate(t, -2),
+    })).body;
+    expect(old.active).toBe(false);
+    expect(await prisma.transaction.count({ where: { recurringId: old.id } })).toBe(2);
+
+    // Un ingreso fijo no puede ir a la tarjeta.
+    expect((await api.post('/api/recurring', { kind: 'income', description: 'X', amount: 1, cardId: card.id, nextDate: t })).status).toBe(400);
+  });
+
+  test('metas de ahorro', async () => {
+    const target = addMonthsToDate(today(), 3);
+    const goal = (await api.post('/api/goals', { name: 'Viaje', targetAmount: 1000, currency: 'USD', targetDate: target })).body;
+    expect(goal.saved).toBe(0);
+    expect(goal.monthsLeft).toBe(4);
+    expect(goal.perMonth).toBe(250);
+    const g2 = (await api.post(`/api/goals/${goal.id}/contributions`, { amount: 400 })).body;
+    expect(g2.saved).toBe(400);
+    expect(g2.progress).toBe(40);
+    const g3 = (await api.post(`/api/goals/${goal.id}/contributions`, { amount: -100, note: 'retiro' })).body;
+    expect(g3.saved).toBe(300);
+    const retiro = g3.contributions.find((c) => c.note === 'retiro');
+    expect((await api.del(`/api/goals/${goal.id}/contributions/${retiro.id}`)).body.saved).toBe(400);
+
+    // Meta atada a una cuenta: sigue su saldo y la moneda tiene que coincidir.
+    const usd = (await api.post('/api/accounts', { name: 'Caja USD', currency: 'USD', initialBalance: 700 })).body;
+    expect((await api.post('/api/goals', { name: 'Auto', targetAmount: 5000, accountId: usd.id })).status).toBe(400);
+    const linked = (await api.post('/api/goals', { name: 'Auto', targetAmount: 5000, currency: 'USD', accountId: usd.id })).body;
+    expect(linked.saved).toBe(700);
+    expect((await api.post(`/api/goals/${linked.id}/contributions`, { amount: 10 })).status).toBe(400);
+  });
+
+  test('patrimonio: valuaciones y patrimonio neto', async () => {
+    await api.post('/api/rates', { currency: 'USD', rate: 1000 });
+    const before = (await api.get('/api/summary')).body;
+    const btc = (await api.post('/api/assets', { name: 'Bitcoin', type: 'crypto', currency: 'USD', quantity: 0.01, unitPrice: 60000, invested: 500 })).body;
+    expect(btc.value).toBe(600);
+    expect(btc.gain).toBe(100);
+    expect(btc.valuations.length).toBe(1);
+    const upd = (await api.patch(`/api/assets/${btc.id}`, { unitPrice: 70000 })).body;
+    expect(upd.value).toBe(700);
+    const ov = (await api.get('/api/assets/overview')).body;
+    expect(ov.total).toBe(700000);
+    expect(ov.byType[0].type).toBe('crypto');
+    expect(ov.history[ov.history.length - 1].total).toBe(700000);
+    const after = (await api.get('/api/summary')).body;
+    expect(after.investments).toBe(700000);
+    expect(Math.round(after.netWorth - before.netWorth)).toBe(700000);
+    expect((await api.post('/api/assets', { name: 'X', type: 'other' })).status).toBe(400);
+  });
+
+  test('reportes de evolución', async () => {
+    const r = (await api.get('/api/reports/evolution?months=6')).body;
+    expect(r.months.length).toBe(6);
+    expect(r.series[5].month).toBe(monthOf(today()));
+    expect(r.series[5].expense).toBeGreaterThan(0);
+    expect(r.categories.find((c) => c.name === 'Comida').current).toBe(4000);
+    expect((await api.get('/api/reports/evolution?months=1')).status).toBe(400);
+  });
+
+  test('importar resumen pegado: cuotas, dólares, devoluciones y duplicados', async () => {
+    const st = addMonths(monthOf(today()), 1);
+    const [y, m] = st.split('-');
+    const yy = y.slice(2);
+    const text = [
+      `03/${m}/${yy} * MERPAGO*COTO SUC 45 001234 15.000,00`,
+      `05/${m}/${yy} SPOTIFY P1234 USD 4,99`,
+      `10/${m}/${yy} FRAVEGA C.02/03 20.000,00`,
+      `12/${m}/${yy} DEVOLUCION ZARA 1.500,00-`,
+      'SALDO ANTERIOR 120.000,00',
+      `14/${m}/${yy} SU PAGO EN PESOS 100.000,00-`,
+    ].join('\n');
+    const prev = await api.post('/api/import/preview', { cardId: card.id, statementMonth: st, text });
+    expect(prev.status).toBe(200);
+    const items = prev.body.items;
+    expect(items.map((i) => i.description)).toEqual(['MERPAGO*COTO SUC 45', 'SPOTIFY P1234', 'FRAVEGA', 'DEVOLUCION ZARA']);
+    expect(items[0].categoryName).toBe('Supermercado'); // por historial ("Coto")
+    expect(items[1]).toMatchObject({ currency: 'USD', amount: 4.99, categoryName: 'Música', categoryParentName: 'Suscripciones' });
+    expect(items[2]).toMatchObject({ installmentNumber: 2, installmentTotal: 3 });
+    expect(items[3].kind).toBe('income');
+
+    const r = await api.post('/api/import/commit', { cardId: card.id, statementMonth: st, items });
+    expect(r.status).toBe(201);
+    expect(r.body.created).toBe(5); // la compra en cuotas carga la 2 y la 3
+    const fravega = await prisma.transaction.findMany({ where: { cardId: card.id, description: 'FRAVEGA' }, orderBy: { installmentNumber: 'asc' } });
+    expect(fravega.map((f) => [f.installmentNumber, f.statementMonth])).toEqual([[2, st], [3, addMonths(st, 1)]]);
+
+    // Importar lo mismo otra vez marca duplicados.
+    const again = (await api.post('/api/import/preview', { cardId: card.id, statementMonth: st, text })).body;
+    expect(again.items.every((i) => i.duplicateOf)).toBe(true);
+
+    expect((await api.post('/api/import/preview', { cardId: card.id, statementMonth: st, text: 'nada útil' })).status).toBe(422);
+    const pdf = await api.post('/api/import/preview', { cardId: card.id, statementMonth: st, file: 'JVBERi0=', mediaType: 'application/pdf' });
+    expect(pdf.status).toBe(400);
+    expect(pdf.body.error).toMatch(/ANTHROPIC_API_KEY/);
+  });
+
+  test('recordatorios de tarjeta y push sin configurar', async () => {
+    const r = (await api.get('/api/reminders')).body;
+    expect(Array.isArray(r)).toBe(true);
+    const push = (await api.get('/api/reminders/push')).body;
+    expect(push).toMatchObject({ enabled: false, publicKey: null, subscriptions: 0 });
+    expect((await api.post('/api/reminders/push/subscribe', { endpoint: 'https://push.example.com/x', keys: { p256dh: 'a', auth: 'b' } })).status).toBe(400);
+  });
+
+  test('usuarios: solo el admin, cada uno con sus datos', async () => {
+    expect((await api.get('/api/users')).status).toBe(403);
+    expect((await api.get('/api/auth/me')).body.isAdmin).toBe(false);
+    as = 'admin';
+    const list = (await api.get('/api/users')).body;
+    expect(list.some((u) => u.email === emails.yo)).toBe(true);
+    const nuevo = await api.post('/api/users', { email: `nuevo-${run}@test.local`, name: 'Nuevo', password: 'clave123' });
+    expect(nuevo.status).toBe(201);
+    expect((await api.post('/api/users', { email: `nuevo-${run}@test.local`, password: 'clave123' })).status).toBe(409);
+    const me = (await api.get('/api/auth/me')).body;
+    expect((await api.patch(`/api/users/${me.id}`, { isAdmin: false })).status).toBe(400);
+    expect((await api.del(`/api/users/${me.id}`)).status).toBe(400);
+
+    // El nuevo entra, tiene categorías iniciales y no ve nada del resto.
+    const login = await request(app).post('/api/auth/login').send({ email: `nuevo-${run}@test.local`, password: 'clave123' });
+    tokens.nuevo = login.body.token;
+    as = 'nuevo';
+    expect((await api.get('/api/categories')).body.length).toBeGreaterThan(10);
+    expect((await api.get('/api/accounts')).body).toEqual([]);
+    expect((await api.get('/api/recurring')).body).toEqual([]);
+    expect((await api.get(`/api/goals`)).body).toEqual([]);
+    expect((await api.get(`/api/cards/${card.id}`)).status).toBe(404);
+
+    // Cambio de contraseña.
+    expect((await api.post('/api/auth/me/password', { current: 'mal', password: 'otra123' })).status).toBe(400);
+    expect((await api.post('/api/auth/me/password', { current: 'clave123', password: 'otra123' })).status).toBe(204);
+    expect((await request(app).post('/api/auth/login').send({ email: `nuevo-${run}@test.local`, password: 'otra123' })).status).toBe(200);
+
+    as = 'admin';
+    expect((await api.del(`/api/users/${nuevo.body.id}`)).status).toBe(204);
+    as = 'yo';
+  });
+});

@@ -14,6 +14,10 @@ const createTransactionSchema = Joi.object({
   // Compras con tarjeta
   currency: currency().label('La moneda'),
   installments: Joi.number().integer().min(1).max(60).label('Las cuotas'),
+  // Compra ya empezada: primera cuota a cargar (ej. 3 de 6).
+  installmentFrom: Joi.number().integer().min(1).max(60).label('La cuota inicial'),
+  // El monto es el de cada cuota, no el total.
+  perInstallment: Joi.boolean().label('Monto por cuota'),
   statementMonth: month().label('El resumen'),
   // Transferencias y pagos de tarjeta
   toAccountId: id().label('La cuenta de destino'),
@@ -42,8 +46,13 @@ const listTransactionsQuerySchema = Joi.object({
   q: Joi.string().max(100).allow(''),
 });
 
+const suggestQuerySchema = Joi.object({
+  q: Joi.string().max(100).allow('').required(),
+  kind: Joi.string().valid('expense', 'income'),
+});
+
 const scopeQuerySchema = Joi.object({
   scope: Joi.string().valid('one', 'group').default('one'),
 });
 
-module.exports = { createTransactionSchema, updateTransactionSchema, listTransactionsQuerySchema, scopeQuerySchema, KINDS };
+module.exports = { createTransactionSchema, updateTransactionSchema, listTransactionsQuerySchema, suggestQuerySchema, scopeQuerySchema, KINDS };

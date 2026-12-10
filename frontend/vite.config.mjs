@@ -25,7 +25,7 @@ export default defineConfig({
         }),
         VitePWA({
             registerType: 'autoUpdate',
-            includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+            includeAssets: ['icon.svg', 'apple-touch-icon.png', 'push-sw.js'],
             manifest: {
                 name: 'Finanzas',
                 short_name: 'Finanzas',
@@ -42,7 +42,9 @@ export default defineConfig({
                 ]
             },
             workbox: {
-                navigateFallbackDenylist: [/^\/api\//]
+                navigateFallbackDenylist: [/^\/api\//],
+                // Manejo de las notificaciones push (public/push-sw.js).
+                importScripts: ['push-sw.js']
             }
         })
     ],

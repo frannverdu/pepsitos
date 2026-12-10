@@ -9,9 +9,14 @@ Vue 3 + Vite + **PrimeVue 5** con el tema por defecto (**Aura**, sin preset prop
 - **InputNumber** actualiza el `v-model` recién al perder el foco: no deshabilitar el botón de guardar según ese valor; validar al guardar.
 - **ApexCharts** pinta con atributos SVG, que no aceptan `var(--p-...)`: pasar colores concretos según el modo oscuro.
 - Modo oscuro: clase `.app-dark` en `<html>` (`layout/useDarkMode.js`).
+- **Celular**: debajo de `lg` el menú lateral se reemplaza por la barra inferior de `AppLayout.vue` (4 pantallas + "Más" con todo el menú) y el botón de agregar va en el medio. Las listas largas tienen versión en tarjetas (`components/TxCardList.vue`) en vez de `DataTable`.
+- **Push**: `public/push-sw.js` se suma al service worker de `vite-plugin-pwa` con `workbox.importScripts`. La suscripción está en `service/push.js`.
+- **PDF**: `utils/pdfText.js` usa `pdfjs-dist` con import dinámico (es pesado) para leer el texto de los resúmenes en el navegador.
 
 ## Datos
 
 - `service/api.js`: todas las llamadas. JWT en `Authorization: Bearer`. Un 401 desloguea y manda a `/auth/login`.
+- Categorías: usar `components/CategorySelect.vue` (agrupado por categoría, con buscador) y `categoryLabel(name, parentName)` para mostrar "Padre › Sub".
+- Descripciones: `components/DescriptionInput.vue` autocompleta con `/transactions/suggestions` y emite `pick` con la sugerencia.
 - `service/catalog.js`: cuentas, tarjetas y categorías compartidas. `reload()` después de cualquier cambio; `catalog.version` sube y las vistas que lo miran vuelven a pedir lo suyo.
 - Fechas: la API usa `'YYYY-MM-DD'`; el `DatePicker` usa `Date`. Convertir con `toDateStr` / `fromDateStr` (`utils/format.js`).

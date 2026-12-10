@@ -10,4 +10,9 @@ const updateMeSchema = Joi.object({
   baseCurrency: currency().label('La moneda principal'),
 }).min(1);
 
-module.exports = { loginSchema, updateMeSchema };
+const changePasswordSchema = Joi.object({
+  current: Joi.string().required().label('La contraseña actual'),
+  password: Joi.string().min(6).max(100).required().label('La contraseña nueva'),
+});
+
+module.exports = { loginSchema, updateMeSchema, changePasswordSchema };

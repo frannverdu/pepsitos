@@ -14,8 +14,8 @@ async function main() {
   const passwordHash = await bcrypt.hash(password, 10);
   const user = await prisma.user.upsert({
     where: { email },
-    update: { passwordHash, ...(name ? { name } : {}) },
-    create: { email, passwordHash, name: name || email.split('@')[0] },
+    update: { passwordHash, isAdmin: true, ...(name ? { name } : {}) },
+    create: { email, passwordHash, isAdmin: true, name: name || email.split('@')[0] },
   });
   await ensureDefaults(prisma, user.id);
   console.log(`ensure-users: ${email} listo.`);

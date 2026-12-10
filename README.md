@@ -18,9 +18,18 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
   - **Fechas reales**: si el banco corre el cierre de un mes, se cargan las fechas reales y las compras se reacomodan.
   - Estado de cada resumen: próximo, abierto, a pagar, vencido o pagado.
 - **Transferencias** entre cuentas, también con cambio de moneda (por ejemplo, comprar dólares).
-- **Resumen mensual**: patrimonio, ingresos, gastos y gastos por categoría, todo convertido a la moneda principal con las cotizaciones que cargues.
-- Categorías editables, filtros y búsqueda, exportación a CSV y modo oscuro.
-- Cada usuario ve solo sus datos.
+- **Resumen mensual**: patrimonio, ingresos, gastos y gastos por categoría (con el detalle de cada subcategoría), todo convertido a la moneda principal con las cotizaciones que cargues.
+- **Categorías y subcategorías** (Comida › Supermercado). Las iniciales ya vienen armadas y se pueden editar.
+- **Autocompletar**: al escribir la descripción aparecen los movimientos anteriores parecidos con su categoría; al elegir uno se completan la categoría, la cuenta o tarjeta y el monto.
+- **Buscador** por descripción, nota, categoría o monto, en el mes o en todos los meses.
+- **Gastos fijos** (alquiler, servicios, sueldo, suscripciones en dólares): se cargan solos o te avisan para cargarlos con el monto real o saltearlos.
+- **Metas de ahorro** con aportes o atadas al saldo de una cuenta, y cuánto separar por mes para llegar.
+- **Avisos**: campanita con resúmenes por vencer y gastos fijos pendientes, y notificaciones push diarias en el celular.
+- **Importar el resumen de la tarjeta**: pegás el texto o subís el PDF; reconoce cuotas, dólares y devoluciones, sugiere la categoría según lo que cargaste antes y marca posibles duplicados. Con `ANTHROPIC_API_KEY` también lee fotos y PDF escaneados.
+- **Reportes**: ingresos, gastos y ahorro de los últimos meses, gastos por categoría mes a mes y comparación con el mes anterior y el promedio.
+- **Patrimonio (beta)**: FCI, cripto, acciones, bonos, plazos fijos, inmuebles y vehículos, con historial de valores y ganancia sobre lo invertido. Se suma al patrimonio del resumen.
+- **Varios usuarios**: cada uno con sus propios datos. El administrador los crea desde Ajustes.
+- Exportación a CSV, modo oscuro y una barra inferior pensada para el celular.
 
 ## Desarrollo
 
@@ -37,6 +46,13 @@ npm test          # tests del backend
 ```
 
 `prisma/ensure-users.js` crea (o actualiza) el usuario de `ADMIN_EMAIL` / `ADMIN_PASSWORD` con las categorías iniciales. Corre solo en cada `npm start`.
+
+El usuario de `ADMIN_EMAIL` es administrador: desde **Ajustes → Usuarios** crea los demás.
+
+### Opcionales
+
+- **Notificaciones push**: `cd backend && npm run vapid` genera un par de claves; poné la pública y la privada en `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` (y un `VAPID_SUBJECT` con tu mail). No las cambies después: invalidan las suscripciones. El servidor manda los avisos una vez por día desde las 9 (hora de `TZ`). En iPhone hace falta agregar la app a la pantalla de inicio.
+- **Leer fotos y PDF escaneados al importar**: `ANTHROPIC_API_KEY`. Sin esto, el importador lee el texto del PDF en el navegador o el texto pegado.
 
 Los tests de integración usan la base de `TEST_DATABASE_URL`: aplican las migraciones, crean usuarios de prueba propios y los borran al terminar. Sin esa variable se saltean.
 

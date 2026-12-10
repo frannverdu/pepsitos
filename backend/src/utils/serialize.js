@@ -41,7 +41,9 @@ function transaction(t) {
     cardName: t.card?.name ?? null,
     categoryId: t.categoryId,
     categoryName: t.category?.name ?? null,
-    categoryColor: t.category?.color ?? null,
+    // Para una subcategoría: la categoría de arriba.
+    categoryParentName: t.category?.parent?.name ?? null,
+    categoryColor: t.category?.color ?? t.category?.parent?.color ?? null,
     toAccountId: t.toAccountId,
     toAccountName: t.toAccount?.name ?? null,
     toAmount: toNumber(t.toAmount),
@@ -50,6 +52,7 @@ function transaction(t) {
     installmentGroup: t.installmentGroup,
     installmentNumber: t.installmentNumber,
     installmentTotal: t.installmentTotal,
+    recurringId: t.recurringId,
     note: t.note,
   };
 }
@@ -58,7 +61,7 @@ const TX_INCLUDE = {
   account: { select: { name: true } },
   toAccount: { select: { name: true } },
   card: { select: { name: true } },
-  category: { select: { name: true, color: true } },
+  category: { select: { name: true, color: true, parent: { select: { name: true, color: true } } } },
 };
 
 module.exports = { account, card, transaction, TX_INCLUDE };

@@ -28,10 +28,23 @@ Express 5 + Prisma + MySQL. Estructura: `routes/` (auth y validación) → `cont
 - Al cargar fechas reales o cambiar el día de cierre se llama a `reassignStatements`, que reubica las compras desde una fecha.
 - El estado del resumen (`future/open/closed/overdue/paid`) se calcula, no se guarda.
 
+## Categorías
+
+Dos niveles: `Category.parentId` (una subcategoría no tiene hijas y es del mismo `kind`). `categoryService.list` devuelve una lista plana: cada categoría seguida de sus hijas, con `parentName`. Filtrar por una categoría incluye sus subcategorías; el resumen agrupa por la de arriba con `children`. Borrar una subcategoría pasa sus movimientos a la de arriba.
+
+## Funciones que se apoyan en lo anterior
+
+- `suggestionService`: agrupa el historial por descripción normalizada (sin acentos, números ni "MERPAGO*") y puntúa exacto/prefijo/contiene/palabras. `suggest` para autocompletar, `categorize` para el importador.
+- `recurringService`: `nextDate` + `frequency`/`interval`, `anchorDay` para que un gasto del 31 vuelva al 31. `processDue` carga los automáticos vencidos (también atrasados); corre al pedir `/recurring`, `/summary`, `/reminders` y cada 30 minutos en `index.js`. Crea los movimientos con `transactionService.create` y `recurringId` (campo interno, no está en el schema de Joi).
+- `importService` + `statementParser`: el parser es heurístico (formatos de fecha argentinos, `C.03/06`, USD, montos negativos, renglones de pagos y saldos ignorados). Una compra en cuotas importada usa `installmentFrom` + `perInstallment` con el `statementMonth` elegido. Con `ANTHROPIC_API_KEY` lee PDF o imágenes con la API de Claude y salida estructurada (`output_config.format`).
+- `pushService`: Web Push con VAPID; sin claves queda apagado. `dailyReminders` avisa una vez por día por usuario (`User.lastReminderOn`) y borra suscripciones 404/410.
+- `assetService` (patrimonio beta): cada cambio de valor hace upsert de un `AssetValuation` del día. `totalIn` suma al patrimonio neto del resumen.
+- Usuarios: `User.isAdmin`; `/api/users` pasa por `requireAdmin`. Un admin no puede borrarse ni quitarse el rol.
+
 ## Seed / usuarios
 
-`prisma/ensure-users.js` es idempotente: upsert del usuario de `ADMIN_EMAIL` y categorías iniciales. No borra nada. No hay seed que borre la base.
+`prisma/ensure-users.js` es idempotente: upsert del usuario de `ADMIN_EMAIL` (como administrador) y categorías iniciales. No borra nada. No hay seed que borre la base.
 
 ## Tests
 
-`npm test` (Jest). `tests/utils` son unitarios. `tests/api` corre contra MySQL real en `TEST_DATABASE_URL`: hace `migrate deploy`, crea sus usuarios y los borra al final (no usa `migrate reset`).
+`npm test` (Jest). `tests/utils` son unitarios. `tests/api/flow.test.js` cubre cuentas, tarjetas y resúmenes; `tests/api/features.test.js` las funciones agregadas después. `tests/api` corre contra MySQL real en `TEST_DATABASE_URL`: hace `migrate deploy`, crea sus usuarios y los borra al final (no usa `migrate reset`).

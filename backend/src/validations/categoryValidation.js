@@ -2,7 +2,9 @@ const { Joi } = require('./joi');
 
 const createCategorySchema = Joi.object({
   name: Joi.string().max(60).required().label('El nombre'),
-  kind: Joi.string().valid('expense', 'income').required().label('El tipo'),
+  // Para una subcategoría el tipo sale de la categoría de arriba.
+  kind: Joi.string().valid('expense', 'income').label('El tipo'),
+  parentId: Joi.string().max(40).allow(null, '').label('La categoría'),
   color: Joi.string().max(30).allow(null, '').label('El color'),
 });
 
@@ -10,6 +12,7 @@ const updateCategorySchema = Joi.object({
   name: Joi.string().max(60).label('El nombre'),
   color: Joi.string().max(30).allow(null, '').label('El color'),
   archived: Joi.boolean().label('Archivada'),
+  parentId: Joi.string().max(40).allow(null, '').label('La categoría'),
 }).min(1);
 
 module.exports = { createCategorySchema, updateCategorySchema };

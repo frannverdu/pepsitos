@@ -27,10 +27,22 @@ async function list(prisma, userId, f) {
   if (Object.keys(date).length) where.date = date;
   if (f.accountId) where.OR = [{ accountId: f.accountId }, { toAccountId: f.accountId }];
   if (f.cardId) where.cardId = f.cardId;
-  if (f.categoryId) where.categoryId = f.categoryId;
+  if (f.categoryId) {
+    // Una categoría incluye sus subcategorías.
+    const subs = await prisma.category.findMany({ where: { parentId: f.categoryId, userId }, select: { id: true } });
+    where.categoryId = { in: [f.categoryId, ...subs.map((c) => c.id)] };
+  }
   if (f.kind) where.kind = f.kind;
   if (f.q) {
-    const text = [{ description: { contains: f.q } }, { note: { contains: f.q } }];
+    // Busca en la descripción, la nota, la categoría (o la de arriba) y el monto.
+    const text = [
+      { description: { contains: f.q } },
+      { note: { contains: f.q } },
+      { category: { name: { contains: f.q } } },
+      { category: { parent: { name: { contains: f.q } } } },
+    ];
+    const n = Number(f.q.replace(/\./g, '').replace(',', '.'));
+    if (Number.isFinite(n) && n > 0) text.push({ amount: n });
     where.AND = [{ OR: text }];
   }
   const rows = await prisma.transaction.findMany({
@@ -58,6 +70,8 @@ async function create(prisma, userId, b) {
     description: b.description ?? '',
     amount: b.amount,
     note: b.note || null,
+    // Solo desde el backend (gastos recurrentes), no viene de la API.
+    ...(b.recurringId ? { recurringId: b.recurringId } : {}),
   };
 
   if (b.kind === 'expense' || b.kind === 'income') {
@@ -72,21 +86,32 @@ async function create(prisma, userId, b) {
     const card = await cardService.getOwned(prisma, userId, b.cardId);
     const n = b.installments ?? 1;
     if (n > 1 && b.kind !== 'expense') throw new AppError('Solo las compras pueden ir en cuotas', 400);
+    const from = b.installmentFrom ?? 1;
+    if (from > n) throw new AppError('La cuota inicial no puede ser mayor que la cantidad de cuotas', 400);
     const first = b.statementMonth ?? statementMonthFor(card, base.date, await cardService.overridesFor(prisma, card.id));
     const common = { ...base, cardId: card.id, currency: b.currency ?? card.currency };
     if (n === 1) return insert(prisma, [{ ...common, statementMonth: first }]);
 
-    // `amount` es el total de la compra: se reparte en n cuotas, una por mes.
+    // `amount` es el total de la compra y se reparte en n cuotas, una por mes; con
+    // perInstallment es el valor de cada cuota. Con installmentFrom (compras ya
+    // empezadas, como las de un resumen importado) se crean solo las que faltan:
+    // la cuota `from` va en `first` y las siguientes en los meses que siguen.
     const group = randomUUID();
-    return insert(prisma, splitInstallments(b.amount, n).map((amount, i) => ({
-      ...common,
-      amount,
-      date: addMonthsToDate(base.date, i),
-      statementMonth: addMonths(first, i),
-      installmentGroup: group,
-      installmentNumber: i + 1,
-      installmentTotal: n,
-    })));
+    const amounts = b.perInstallment ? Array(n).fill(b.amount) : splitInstallments(b.amount, n);
+    const rows = [];
+    for (let k = from; k <= n; k++) {
+      const i = k - from;
+      rows.push({
+        ...common,
+        amount: amounts[k - 1],
+        date: addMonthsToDate(base.date, i),
+        statementMonth: addMonths(first, i),
+        installmentGroup: group,
+        installmentNumber: k,
+        installmentTotal: n,
+      });
+    }
+    return insert(prisma, rows);
   }
 
   if (b.kind === 'transfer') {

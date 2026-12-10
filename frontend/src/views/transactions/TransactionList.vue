@@ -1,10 +1,12 @@
 <script setup>
 import MonthPicker from '@/components/MonthPicker.vue';
 import TransactionFormDialog from '@/components/TransactionFormDialog.vue';
+import CategorySelect from '@/components/CategorySelect.vue';
 import TxAmount from '@/components/TxAmount.vue';
+import TxCardList from '@/components/TxCardList.vue';
 import { apiService } from '@/service/api';
 import { useCatalog } from '@/service/catalog';
-import { currentMonth, KIND_LABELS, money, shortDate } from '@/utils/format';
+import { categoryLabel, currentMonth, KIND_LABELS, money, shortDate } from '@/utils/format';
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -17,6 +19,8 @@ const source = ref(route.query.cuenta ? `acc:${route.query.cuenta}` : route.quer
 const categoryId = ref(route.query.categoria ?? null);
 const search = ref(route.query.q ?? '');
 const appliedSearch = ref(search.value);
+// Al buscar se puede mirar en todos los meses (para encontrar "aquella compra").
+const allMonths = ref(route.query.todos === '1');
 
 const rows = ref([]);
 const loading = ref(false);
@@ -26,7 +30,7 @@ const dialog = ref(false);
 const filters = computed(() => {
     const [type, id] = (source.value ?? '').split(':');
     return {
-        month: month.value,
+        month: allMonths.value && appliedSearch.value ? undefined : month.value,
         accountId: type === 'acc' ? id : undefined,
         cardId: type === 'card' ? id : undefined,
         categoryId: categoryId.value ?? undefined,
@@ -45,7 +49,7 @@ async function load() {
 }
 watch([filters, () => catalog.version], load, { immediate: true });
 watch(filters, (f) =>
-    router.replace({ query: { mes: f.month, cuenta: f.accountId, tarjeta: f.cardId, categoria: f.categoryId, q: f.q } })
+    router.replace({ query: { mes: month.value, todos: allMonths.value ? '1' : undefined, cuenta: f.accountId, tarjeta: f.cardId, categoria: f.categoryId, q: f.q } })
 );
 
 const sourceOptions = computed(() => [
@@ -80,15 +84,24 @@ function open(t) {
 
 <template>
     <div class="flex flex-col gap-4">
-        <MonthPicker v-model="month" />
+        <MonthPicker v-if="!(allMonths && appliedSearch)" v-model="month" />
+        <Message v-else severity="info" size="small" :closable="false">
+            Buscando "{{ appliedSearch }}" en todos los meses · {{ rows.length }} resultados
+        </Message>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
             <Select v-model="source" :options="sourceOptions" optionLabel="label" optionValue="value" optionGroupLabel="label" optionGroupChildren="items" placeholder="Todas las cuentas y tarjetas" showClear fluid />
-            <Select v-model="categoryId" :options="catalog.categories" optionLabel="name" optionValue="id" placeholder="Todas las categorías" showClear filter fluid />
-            <IconField>
-                <InputIcon class="pi pi-search" />
-                <InputText v-model="search" placeholder="Buscar" fluid @keyup.enter="appliedSearch = search" @blur="appliedSearch = search" />
-            </IconField>
+            <CategorySelect v-model="categoryId" :kind="null" placeholder="Todas las categorías" />
+            <div class="flex flex-col gap-1">
+                <IconField>
+                    <InputIcon class="pi pi-search" />
+                    <InputText v-model="search" type="search" placeholder="Buscar descripción, categoría o monto" fluid @keyup.enter="appliedSearch = search" @blur="appliedSearch = search" />
+                </IconField>
+                <div class="flex items-center gap-2">
+                    <ToggleSwitch v-model="allMonths" inputId="tx-all-months" />
+                    <label for="tx-all-months" class="text-sm text-muted-color">Buscar en todos los meses</label>
+                </div>
+            </div>
         </div>
 
         <div v-if="Object.keys(totals).length" class="flex flex-wrap gap-2">
@@ -99,7 +112,16 @@ function open(t) {
             </Tag>
         </div>
 
-        <Card class="overflow-hidden" :pt="{ body: { class: 'p-0!' } }">
+        <!-- Celular: lista por día -->
+        <Card class="overflow-hidden md:hidden" :pt="{ body: { class: 'p-0!' } }">
+            <template #content>
+                <div v-if="loading && !rows.length" class="flex flex-col gap-3 p-4"><Skeleton v-for="i in 5" :key="i" height="3rem" /></div>
+                <div v-else-if="!rows.length" class="text-center text-muted-color py-6">No hay movimientos con estos filtros.</div>
+                <TxCardList v-else :rows="rows" :accountId="accountId" class="pb-2" @open="open" />
+            </template>
+        </Card>
+
+        <Card class="overflow-hidden hidden md:block" :pt="{ body: { class: 'p-0!' } }">
             <template #content>
                 <DataTable :value="rows" :loading="loading" dataKey="id" rowHover paginator :rows="50" :alwaysShowPaginator="false" class="cursor-pointer" @row-click="open($event.data)">
                     <template #empty><div class="text-center text-muted-color py-6">No hay movimientos con estos filtros.</div></template>
@@ -113,17 +135,17 @@ function open(t) {
                                     {{ data.description || data.categoryName || KIND_LABELS[data.kind] }}
                                     <Tag v-if="data.installmentTotal" :value="`${data.installmentNumber}/${data.installmentTotal}`" severity="secondary" />
                                 </span>
-                                <small class="text-muted-color md:hidden">{{ [data.categoryName, where(data)].filter(Boolean).join(' · ') }}</small>
+
                             </div>
                         </template>
                     </Column>
-                    <Column header="Categoría" headerClass="hidden md:table-cell" bodyClass="hidden md:table-cell">
+                    <Column header="Categoría">
                         <template #body="{ data }">
-                            <span v-if="data.categoryName" class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" :style="{ background: data.categoryColor }" />{{ data.categoryName }}</span>
+                            <span v-if="data.categoryName" class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full shrink-0" :style="{ background: data.categoryColor }" />{{ categoryLabel(data.categoryName, data.categoryParentName) }}</span>
                             <span v-else-if="data.kind === 'transfer' || data.kind === 'card_payment'" class="text-muted-color">{{ KIND_LABELS[data.kind] }}</span>
                         </template>
                     </Column>
-                    <Column header="Cuenta / tarjeta" headerClass="hidden md:table-cell" bodyClass="hidden md:table-cell">
+                    <Column header="Cuenta / tarjeta">
                         <template #body="{ data }">
                             <span class="flex items-center gap-2"><i :class="data.cardId && data.kind !== 'card_payment' ? 'pi pi-credit-card' : 'pi pi-wallet'" class="text-muted-color" />{{ where(data) }}</span>
                         </template>

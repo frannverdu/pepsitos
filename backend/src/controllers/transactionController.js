@@ -1,5 +1,6 @@
 const prisma = require('../utils/prisma');
 const service = require('../services/transactionService');
+const suggestionService = require('../services/suggestionService');
 const { scopeQuerySchema } = require('../validations/transactionValidation');
 
 const scope = (req) => scopeQuerySchema.validate({ scope: req.query.scope }).value?.scope ?? 'one';
@@ -12,6 +13,8 @@ module.exports = {
     await service.remove(prisma, req.user.id, req.params.id, scope(req));
     res.status(204).send();
   },
+  suggestions: async (req, res) =>
+    res.json(await suggestionService.suggest(prisma, req.user.id, req.valid.q, { kind: req.valid.kind })),
   exportCsv: async (req, res) => {
     const csv = await service.exportCsv(prisma, req.user.id);
     res.set('Content-Disposition', `attachment; filename="finanzas-${new Date().toISOString().slice(0, 10)}.csv"`);

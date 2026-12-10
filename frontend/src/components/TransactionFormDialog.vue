@@ -36,6 +36,7 @@ const isGroup = computed(() => Boolean(props.transaction?.installmentGroup));
 
 function reset() {
     error.value = null;
+    filledFromSuggestion.value = null;
     groupScope.value = true;
     const t = props.transaction;
     if (t) {
@@ -97,10 +98,7 @@ const sourceOptions = computed(() => {
 const toAccountOptions = computed(() =>
     catalog.accounts.filter((a) => keep(a, props.transaction?.toAccountId) && a.id !== account.value?.id).map((a) => ({ label: `${a.name} (${a.currency})`, value: a.id }))
 );
-const categoryOptions = computed(() => {
-    const kind = form.value.kind === 'income' ? 'income' : 'expense';
-    return catalog.categories.filter((c) => c.kind === kind && keep(c, props.transaction?.categoryId));
-});
+const categoryKind = computed(() => (form.value.kind === 'income' ? 'income' : 'expense'));
 const currencyOptions = computed(() => [...new Set([card.value?.currency, ...CURRENCIES].filter(Boolean))]);
 const statementOptions = computed(() => {
     if (!card.value) return [];
@@ -123,6 +121,21 @@ watch(
         }
     }
 );
+
+// Al elegir una descripción anterior se completan categoría, origen y monto
+// (solo lo que todavía está vacío o en su valor inicial; todo se puede cambiar).
+const filledFromSuggestion = ref(null);
+function pick(s) {
+    const f = form.value;
+    if (s.categoryId && catalog.categories.some((c) => c.id === s.categoryId && !c.archived)) f.categoryId = s.categoryId;
+    if (!editing.value && f.kind !== 'transfer') {
+        if (s.cardId && catalog.cards.some((c) => c.id === s.cardId && !c.archived)) f.source = `card:${s.cardId}`;
+        else if (s.accountId && catalog.accounts.some((a) => a.id === s.accountId && !a.archived)) f.source = `acc:${s.accountId}`;
+        if (s.cardId && s.currency) f.currency = s.currency;
+    }
+    if (!f.amount && s.lastAmount) f.amount = s.lastAmount;
+    filledFromSuggestion.value = s;
+}
 
 async function save() {
     error.value = null;
@@ -204,6 +217,15 @@ function remove() {
                 </div>
             </div>
 
+            <div class="flex flex-col gap-2">
+                <label for="tx-description">Descripción</label>
+                <DescriptionInput v-if="form.kind !== 'transfer'" inputId="tx-description" v-model="form.description" :kind="form.kind" @pick="pick" />
+                <InputText v-else id="tx-description" v-model="form.description" placeholder="Ej: Ahorro" fluid />
+                <small v-if="filledFromSuggestion" class="text-muted-color">
+                    <i class="pi pi-sparkles text-xs" /> Completado como la última vez. Podés cambiar lo que quieras.
+                </small>
+            </div>
+
             <template v-if="form.kind === 'transfer'">
                 <div class="flex flex-col gap-2">
                     <label for="tx-from">Desde</label>
@@ -244,18 +266,10 @@ function remove() {
                 </div>
                 <div class="flex flex-col gap-2">
                     <label for="tx-category">Categoría</label>
-                    <Select inputId="tx-category" v-model="form.categoryId" :options="categoryOptions" optionLabel="name" optionValue="id" placeholder="Sin categoría" showClear filter fluid>
-                        <template #option="{ option }">
-                            <span class="inline-block w-3 h-3 rounded-full mr-2" :style="{ background: option.color }" />{{ option.name }}
-                        </template>
-                    </Select>
+                    <CategorySelect inputId="tx-category" v-model="form.categoryId" :kind="categoryKind" :keepId="transaction?.categoryId" />
                 </div>
             </template>
 
-            <div class="flex flex-col gap-2">
-                <label for="tx-description">Descripción</label>
-                <InputText id="tx-description" v-model="form.description" placeholder="Ej: Supermercado" fluid />
-            </div>
             <div class="grid grid-cols-2 gap-3">
                 <div class="flex flex-col gap-2">
                     <label for="tx-date">Fecha</label>

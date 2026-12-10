@@ -13,4 +13,9 @@ async function updateMe(req, res) {
   res.json(await authService.updateMe(prisma, req.user.id, req.valid));
 }
 
-module.exports = { login, me, updateMe };
+async function changePassword(req, res) {
+  await authService.changePassword(prisma, req.user.id, req.valid.current, req.valid.password);
+  res.status(204).send();
+}
+
+module.exports = { login, me, updateMe, changePassword };

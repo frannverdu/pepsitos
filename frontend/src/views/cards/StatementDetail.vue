@@ -5,7 +5,7 @@ import TransactionFormDialog from '@/components/TransactionFormDialog.vue';
 import TxAmount from '@/components/TxAmount.vue';
 import { apiService } from '@/service/api';
 import { useCatalog } from '@/service/catalog';
-import { addMonths, money, monthName, shortDate, STATEMENT_STATUS } from '@/utils/format';
+import { addMonths, categoryLabel, money, monthName, shortDate, STATEMENT_STATUS } from '@/utils/format';
 import { useConfirm } from 'primevue/useconfirm';
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -136,7 +136,7 @@ function removePayment(p) {
                                     <Tag v-if="data.installmentTotal" :value="`${data.installmentNumber}/${data.installmentTotal}`" severity="secondary" />
                                 </span>
                                 <small v-if="data.categoryName" class="text-muted-color flex items-center gap-1">
-                                    <span class="w-2 h-2 rounded-full" :style="{ background: data.categoryColor }" />{{ data.categoryName }}
+                                    <span class="w-2 h-2 rounded-full" :style="{ background: data.categoryColor }" />{{ categoryLabel(data.categoryName, data.categoryParentName) }}
                                 </small>
                             </div>
                         </template>

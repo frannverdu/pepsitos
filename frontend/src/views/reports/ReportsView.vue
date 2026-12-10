@@ -1,0 +1,200 @@
+<script setup>
+import MonthPicker from '@/components/MonthPicker.vue';
+import { useDarkMode } from '@/layout/useDarkMode';
+import { apiService } from '@/service/api';
+import { useCatalog } from '@/service/catalog';
+import { currentMonth, money, monthName } from '@/utils/format';
+import { computed, ref, watch } from 'vue';
+import VueApexCharts from 'vue3-apexcharts';
+
+const { catalog } = useCatalog();
+const { dark } = useDarkMode();
+
+const month = ref(currentMonth());
+const months = ref(12);
+const RANGES = [
+    { label: '6 meses', value: 6 },
+    { label: '12 meses', value: 12 },
+    { label: '24 meses', value: 24 }
+];
+const data = ref(null);
+const error = ref(null);
+async function load() {
+    error.value = null;
+    try {
+        data.value = await apiService.getEvolution({ month: month.value, months: months.value });
+    } catch (err) {
+        error.value = err.message;
+    }
+}
+watch([month, months, () => catalog.version], load, { immediate: true });
+
+const base = computed(() => data.value?.baseCurrency ?? 'ARS');
+// Los gráficos arrancan en el primer mes con movimientos (sin meses vacíos al principio).
+const start = computed(() => {
+    const i = (data.value?.series ?? []).findIndex((s) => s.income || s.expense);
+    return i < 0 ? 0 : i;
+});
+const shown = computed(() => ({
+    months: data.value.months.slice(start.value),
+    series: data.value.series.slice(start.value),
+    byMonth: (c) => c.byMonth.slice(start.value)
+}));
+const short = (m) => {
+    const [y, mm] = m.split('-');
+    return `${monthName(`${y}-${mm}`).slice(0, 3)} ${y.slice(2)}`.replace(/^./, (c) => c.toUpperCase());
+};
+const compact = (v) => new Intl.NumberFormat('es-AR', { notation: 'compact', maximumFractionDigits: 1 }).format(v);
+const axis = computed(() => {
+    const muted = dark.value ? '#a1a1aa' : '#64748b';
+    return {
+        theme: { mode: dark.value ? 'dark' : 'light' },
+        grid: { borderColor: dark.value ? '#3f3f46' : '#e2e8f0' },
+        xaxis: { categories: data.value ? shown.value.months.map(short) : [], labels: { style: { colors: muted }, rotate: -45, hideOverlappingLabels: true } },
+        yaxis: { labels: { style: { colors: muted }, formatter: compact } },
+        legend: { labels: { colors: dark.value ? '#d4d4d8' : '#475569' } },
+        tooltip: { y: { formatter: (v) => money(v, base.value) } },
+        dataLabels: { enabled: false }
+    };
+});
+
+const incomeExpense = computed(() => ({
+    series: [
+        { name: 'Ingresos', type: 'column', data: shown.value.series.map((s) => s.income) },
+        { name: 'Gastos', type: 'column', data: shown.value.series.map((s) => s.expense) },
+        { name: 'Ahorro', type: 'line', data: shown.value.series.map((s) => s.net) }
+    ],
+    options: {
+        ...axis.value,
+        chart: { type: 'line', background: 'transparent', fontFamily: 'inherit', toolbar: { show: false }, zoom: { enabled: false } },
+        colors: ['#10b981', '#ef4444', '#3b82f6'],
+        stroke: { width: [0, 0, 3], curve: 'smooth' },
+        plotOptions: { bar: { columnWidth: '60%', borderRadius: 3 } }
+    }
+}));
+
+// Categorías mes a mes (las 6 con más gasto del período, el resto agrupado).
+const stacked = computed(() => {
+    const cats = data.value.categories;
+    const top = cats.slice(0, 6);
+    const rest = cats.slice(6);
+    const series = top.map((c) => ({ name: c.name, data: shown.value.byMonth(c) }));
+    const colors = top.map((c) => c.color);
+    if (rest.length) {
+        series.push({ name: 'Otras', data: shown.value.months.map((_, i) => rest.reduce((s, c) => s + shown.value.byMonth(c)[i], 0)) });
+        colors.push('#94a3b8');
+    }
+    return {
+        series,
+        options: {
+            ...axis.value,
+            chart: { type: 'bar', stacked: true, background: 'transparent', fontFamily: 'inherit', toolbar: { show: false } },
+            colors,
+            plotOptions: { bar: { columnWidth: '60%', borderRadius: 2 } }
+        }
+    };
+});
+
+function pct(cur, prev) {
+    if (!prev) return null;
+    return Math.round(((cur - prev) / prev) * 100);
+}
+const kpis = computed(() => {
+    const d = data.value;
+    if (!d) return [];
+    return [
+        { label: 'Gastos del mes', value: d.current.expense, prev: d.previous.expense, avg: d.average.expense, goodWhenDown: true },
+        { label: 'Ingresos del mes', value: d.current.income, prev: d.previous.income, avg: d.average.income },
+        { label: 'Ahorro del mes', value: d.current.net, prev: d.previous.net, avg: d.average.net, extra: d.savingsRate !== null ? `${d.savingsRate.toLocaleString('es-AR')}% de lo que entró` : null }
+    ];
+});
+const tone = (k) => {
+    const p = pct(k.value, k.prev);
+    if (p === null || p === 0) return 'text-muted-color';
+    const up = p > 0;
+    return up !== Boolean(k.goodWhenDown) ? 'text-green-600 dark:text-green-400' : 'text-red-500';
+};
+const hasData = computed(() => data.value && data.value.series.some((s) => s.income || s.expense));
+</script>
+
+<template>
+    <div class="flex flex-col gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+            <MonthPicker v-model="month" class="grow" />
+            <SelectButton v-model="months" :options="RANGES" optionLabel="label" optionValue="value" :allowEmpty="false" size="small" />
+        </div>
+        <Message v-if="error" severity="error">{{ error }}</Message>
+        <Message v-if="data?.missingRates.length" severity="warn">
+            Falta la cotización de {{ data.missingRates.join(', ') }}: esos montos no se suman.
+            <router-link to="/ajustes?tab=rates" class="font-semibold">Cargar cotización</router-link>
+        </Message>
+
+        <div v-if="!data" class="flex flex-col gap-4"><Skeleton height="7rem" /><Skeleton height="20rem" /></div>
+
+        <Card v-else-if="!hasData">
+            <template #content><p class="text-muted-color text-center py-8 m-0">Todavía no hay movimientos en este período.</p></template>
+        </Card>
+
+        <template v-else>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Card v-for="k in kpis" :key="k.label">
+                    <template #content>
+                        <div class="text-muted-color text-sm">{{ k.label }} · <span class="capitalize">{{ monthName(month) }}</span></div>
+                        <div class="text-2xl font-semibold amount mt-1">{{ money(k.value, base) }}</div>
+                        <div class="text-sm mt-1" :class="tone(k)">
+                            <template v-if="pct(k.value, k.prev) !== null">{{ pct(k.value, k.prev) > 0 ? '▲' : pct(k.value, k.prev) < 0 ? '▼' : '' }} {{ Math.abs(pct(k.value, k.prev)) }}% vs. mes anterior</template>
+                            <template v-else>Sin datos del mes anterior</template>
+                        </div>
+                        <div class="text-xs text-muted-color mt-1">Promedio: <span class="amount">{{ money(k.avg, base) }}</span><span v-if="k.extra"> · {{ k.extra }}</span></div>
+                    </template>
+                </Card>
+            </div>
+
+            <Card>
+                <template #title>Ingresos y gastos</template>
+                <template #content>
+                    <VueApexCharts type="line" height="300" :options="incomeExpense.options" :series="incomeExpense.series" />
+                </template>
+            </Card>
+
+            <Card v-if="data.categories.length">
+                <template #title>Gastos por categoría</template>
+                <template #content>
+                    <VueApexCharts type="bar" height="320" :options="stacked.options" :series="stacked.series" />
+                </template>
+            </Card>
+
+            <Card v-if="data.categories.length" :pt="{ body: { class: 'p-0! pt-4!' } }" class="overflow-hidden">
+                <template #title><span class="px-5">Este mes contra el anterior</span></template>
+                <template #content>
+                    <DataTable :value="data.categories" dataKey="name" size="small">
+                        <Column header="Categoría">
+                            <template #body="{ data: c }">
+                                <router-link :to="{ path: '/movimientos', query: { mes: month, categoria: c.categoryId ?? undefined } }" class="flex items-center gap-2 no-underline text-color">
+                                    <span class="w-3 h-3 rounded-full shrink-0" :style="{ background: c.color }" />{{ c.name }}
+                                </router-link>
+                            </template>
+                        </Column>
+                        <Column header="Este mes" headerClass="text-right" bodyClass="text-right amount" :pt="{ columnHeaderContent: { class: 'justify-end' } }">
+                            <template #body="{ data: c }">{{ money(c.current, base) }}</template>
+                        </Column>
+                        <Column header="Anterior" headerClass="text-right hidden sm:table-cell" bodyClass="text-right amount hidden sm:table-cell text-muted-color" :pt="{ columnHeaderContent: { class: 'justify-end' } }">
+                            <template #body="{ data: c }">{{ money(c.previous, base) }}</template>
+                        </Column>
+                        <Column header="Promedio" headerClass="text-right hidden md:table-cell" bodyClass="text-right amount hidden md:table-cell text-muted-color" :pt="{ columnHeaderContent: { class: 'justify-end' } }">
+                            <template #body="{ data: c }">{{ money(c.average, base) }}</template>
+                        </Column>
+                        <Column header="Cambio" headerClass="text-right" bodyClass="text-right" :pt="{ columnHeaderContent: { class: 'justify-end' } }">
+                            <template #body="{ data: c }">
+                                <span v-if="c.diffPct !== null" class="text-sm whitespace-nowrap" :class="c.diff > 0 ? 'text-red-500' : c.diff < 0 ? 'text-green-600 dark:text-green-400' : 'text-muted-color'">
+                                    {{ c.diff > 0 ? '▲' : c.diff < 0 ? '▼' : '' }} {{ Math.abs(Math.round(c.diffPct)) }}%
+                                </span>
+                                <span v-else-if="c.current" class="text-sm text-muted-color">nuevo</span>
+                            </template>
+                        </Column>
+                    </DataTable>
+                </template>
+            </Card>
+        </template>
+    </div>
+</template>
