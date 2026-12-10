@@ -8,7 +8,7 @@ async function login(prisma, email, password) {
     throw new AppError('Email o contraseña incorrectos', 401);
   }
   return {
-    token: signUserToken({ id: user.id, email: user.email }),
+    token: signUserToken(user),
     user: publicUser(user),
   };
 }
@@ -33,7 +33,7 @@ async function register(prisma, { name, email, password, code, baseCurrency }) {
     data: { name: name.trim(), email, passwordHash: await bcrypt.hash(password, 10), ...(baseCurrency ? { baseCurrency } : {}) },
   });
   await require('./categoryService').ensureDefaults(prisma, user.id);
-  return { token: signUserToken({ id: user.id, email: user.email }), user: publicUser(user) };
+  return { token: signUserToken(user), user: publicUser(user) };
 }
 
 function publicUser(u) {
@@ -44,10 +44,25 @@ async function updateMe(prisma, userId, data) {
   return publicUser(await prisma.user.update({ where: { id: userId }, data }));
 }
 
+// Cambia la contraseña y cierra las sesiones de los otros dispositivos: devuelve
+// un token nuevo para seguir en este.
 async function changePassword(prisma, userId, current, password) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!(await bcrypt.compare(current, user.passwordHash))) throw new AppError('La contraseña actual no es correcta', 400);
-  await prisma.user.update({ where: { id: userId }, data: { passwordHash: await bcrypt.hash(password, 10) } });
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: { passwordHash: await bcrypt.hash(password, 10), tokenVersion: { increment: 1 } },
+  });
+  return { token: signUserToken(updated), user: publicUser(updated) };
 }
 
-module.exports = { register, registrationMode, login, updateMe, changePassword, publicUser };
+// Borra la cuenta con todos sus datos (cuentas, tarjetas, movimientos...).
+// El administrador no puede: dejaría la app sin nadie que la administre.
+async function deleteMe(prisma, userId, password) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!(await bcrypt.compare(password, user.passwordHash))) throw new AppError('La contraseña no es correcta', 400);
+  if (user.isAdmin) throw new AppError('Sos administrador: pasale el rol a otro usuario antes de borrar tu cuenta', 400);
+  await prisma.user.delete({ where: { id: userId } });
+}
+
+module.exports = { register, registrationMode, login, updateMe, changePassword, deleteMe, publicUser };

@@ -18,8 +18,8 @@ async function request(endpoint, options = {}) {
 
     if (!response.ok) {
         if (response.status === 401 && !endpoint.startsWith('/auth/login') && !endpoint.startsWith('/auth/register')) {
-            useAuthStore().logout();
-            window.location.href = '/auth/login';
+            // La sesión venció o se cerró (por ejemplo, cambiaron la contraseña en otro dispositivo).
+            import('./session').then((m) => m.signOut({ server: false }));
         }
         throw new Error(data.error || `Error ${response.status}`);
     }
@@ -39,6 +39,7 @@ export const apiService = {
     getMe: () => request('/auth/me'),
     updateMe: (data) => request('/auth/me', { method: 'PATCH', body: data }),
     changePassword: (current, password) => request('/auth/me/password', { method: 'POST', body: { current, password } }),
+    deleteMe: (password) => request('/auth/me/delete', { method: 'POST', body: { password } }),
 
     // Resumen del mes
     getSummary: (month) => request(`/summary${qs({ month })}`),

@@ -1,7 +1,9 @@
 const jwt = require('jsonwebtoken');
 
-function signUserToken(payload) {
-  return jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '180d' });
+// El token lleva la versión de sesión del usuario (tv): al cambiar la contraseña
+// sube y los tokens anteriores dejan de servir.
+function signUserToken(user) {
+  return jwt.sign({ id: user.id, email: user.email, tv: user.tokenVersion ?? 0 }, process.env.JWT_SECRET, { expiresIn: '180d' });
 }
 
 function verifyUserToken(token) {

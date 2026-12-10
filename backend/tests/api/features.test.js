@@ -263,7 +263,12 @@ describeDb('Funciones nuevas contra MySQL', () => {
 
     // Cambio de contraseña.
     expect((await api.post('/api/auth/me/password', { current: 'mal', password: 'otra123' })).status).toBe(400);
-    expect((await api.post('/api/auth/me/password', { current: 'clave123', password: 'otra123' })).status).toBe(204);
+    const changed = await api.post('/api/auth/me/password', { current: 'clave123', password: 'otra123' });
+    expect(changed.status).toBe(200);
+    // Devuelve un token nuevo: el anterior deja de servir.
+    expect((await api.get('/api/auth/me')).status).toBe(401);
+    tokens[as] = changed.body.token;
+    expect((await api.get('/api/auth/me')).status).toBe(200);
     expect((await request(app).post('/api/auth/login').send({ email: `nuevo-${run}@test.local`, password: 'otra123' })).status).toBe(200);
 
     as = 'admin';

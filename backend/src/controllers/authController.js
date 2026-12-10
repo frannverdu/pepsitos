@@ -23,8 +23,12 @@ async function updateMe(req, res) {
 }
 
 async function changePassword(req, res) {
-  await authService.changePassword(prisma, req.user.id, req.valid.current, req.valid.password);
+  res.json(await authService.changePassword(prisma, req.user.id, req.valid.current, req.valid.password));
+}
+
+async function deleteMe(req, res) {
+  await authService.deleteMe(prisma, req.user.id, req.valid.password);
   res.status(204).send();
 }
 
-module.exports = { register, config, login, me, updateMe, changePassword };
+module.exports = { register, config, login, me, updateMe, changePassword, deleteMe };

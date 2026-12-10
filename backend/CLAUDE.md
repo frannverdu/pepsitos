@@ -42,6 +42,11 @@ Dos niveles: `Category.parentId` (una subcategoría no tiene hijas y es del mism
 - `budgetService`: un `Budget` por categoría (con sus subcategorías) o con `categoryId` null para el total; mismo criterio que el resumen (fecha de compra, moneda principal). `suggestions` propone el promedio de los 3 meses completos anteriores.
 - `anomalyService.detect`: cobros duplicados (`dup`), cargos mensuales que subieron (`price`), categorías sobre su promedio (`cat`, salvo las que tienen presupuesto o un gasto `big` que lo explica) y gastos fuera de lo normal (`big`). Calcula todo al pedirlo, no guarda nada.
 - `reminderService.list` suma presupuestos y gastos para revisar con `dismissable: true`. `NoticeMark` guarda los descartados y los ya mandados por push: esos se mandan una sola vez (`forPush` / `markNotified`). La clave de un presupuesto cambia al pasar el 100% para volver a avisar.
+- Gastos fijos: `claim` corre `nextDate` con un `updateMany` condicionado a la fecha leída antes de crear el movimiento. Así dos `processDue` a la vez (el resumen y los avisos se piden juntos) o un doble toque en "Cargar" no duplican; si crear el movimiento falla, la fecha vuelve atrás.
+- Sesiones: el JWT lleva `tv` = `User.tokenVersion`; `authUser` rechaza los que no coinciden. Cambiar la contraseña (el usuario o el admin) incrementa la versión; `changePassword` devuelve un token nuevo.
+- `middleware/rateLimit.js`: en memoria, por IP o por `key`. En los tests no corre salvo `inTests`.
+- El importador lee su cuerpo de 25 MB recién después de `authUser` (en `importRoutes`); el parser global de 1 MB lo saltea.
+- `index.js` no arranca sin `JWT_SECRET` (16+ caracteres) y cierra prolijo con SIGTERM.
 - Usuarios: `User.isAdmin`; `/api/users` pasa por `requireAdmin`. Un admin no puede borrarse ni quitarse el rol.
 
 ## Seed / usuarios

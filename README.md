@@ -54,6 +54,12 @@ El usuario de `ADMIN_EMAIL` es administrador: desde **Ajustes → Usuarios** cre
 
 Cualquiera puede crear su cuenta desde la pantalla de inicio (**Creá una**). Con `REGISTRATION=code` hace falta el código de invitación de `REGISTRATION_CODE`, y con `REGISTRATION=closed` solo el administrador crea usuarios. Cada cuenta arranca con las categorías iniciales y ve solo sus datos.
 
+Seguridad de las cuentas:
+- Cambiar la contraseña cierra la sesión en los otros dispositivos (también cuando la cambia el administrador).
+- Cada usuario puede borrar su cuenta con todos sus datos desde **Ajustes → General**.
+- Hay un límite de intentos por IP para entrar, crear cuentas y cambiar la contraseña.
+- Leer resúmenes con IA tiene un tope por usuario por día (`IMPORT_AI_DAILY_LIMIT`, 20 por defecto), porque usa tu clave de Anthropic.
+
 ### Opcionales
 
 - **Notificaciones push**: `cd backend && npm run vapid` genera un par de claves; poné la pública y la privada en `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` (y un `VAPID_SUBJECT` con tu mail). No las cambies después: invalidan las suscripciones. El servidor manda los avisos una vez por día desde las 9 (hora de `TZ`). En iPhone hace falta agregar la app a la pantalla de inicio.
@@ -81,7 +87,7 @@ Para instalarla en el celular se tiene que servir por HTTPS.
 2. En el mismo proyecto: **+ New → Database → MySQL**.
 3. Variables del servicio de la app:
    - `DATABASE_URL` = `${{MySQL.MYSQL_URL}}`
-   - `JWT_SECRET` = un texto largo y aleatorio (`openssl rand -hex 32`)
+   - `JWT_SECRET` = un texto largo y aleatorio (`openssl rand -hex 32`). Sin él el servidor no arranca.
    - `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD`
    - `VITE_PRIMEUI_LICENSE` (se usa al compilar)
    - Opcionales: `REGISTRATION`, `REGISTRATION_CODE`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `ANTHROPIC_API_KEY`

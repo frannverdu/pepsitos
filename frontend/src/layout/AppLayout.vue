@@ -4,6 +4,7 @@ import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
 import { useCatalog } from '@/service/catalog';
 import { useReminders } from '@/service/reminders';
+import { signOut } from '@/service/session';
 import { money, shortDate } from '@/utils/format';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -11,7 +12,7 @@ import { useDarkMode } from './useDarkMode';
 
 const route = useRoute();
 const router = useRouter();
-const { user, logout, setUser } = useAuthStore();
+const { user, setUser } = useAuthStore();
 const { catalog, reload } = useCatalog();
 const { dark, toggle: toggleDark } = useDarkMode();
 
@@ -62,7 +63,7 @@ const menu = computed(() =>
 const userMenu = ref();
 const userItems = [
     { label: 'Ajustes', icon: 'pi pi-cog', command: () => router.push('/ajustes') },
-    { label: 'Cerrar sesión', icon: 'pi pi-sign-out', command: () => { logout(); router.push('/auth/login'); } }
+    { label: 'Cerrar sesión', icon: 'pi pi-sign-out', command: () => signOut() }
 ];
 
 // Avisos: resúmenes por vencer, gastos fijos pendientes, presupuestos y gastos para revisar.

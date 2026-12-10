@@ -46,7 +46,10 @@ async function update(prisma, adminId, id, { password, ...data }) {
     const exists = await prisma.user.findUnique({ where: { email: data.email } });
     if (exists) throw new AppError('Ya hay un usuario con ese email', 409);
   }
-  if (password) data.passwordHash = await bcrypt.hash(password, 10);
+  if (password) {
+    data.passwordHash = await bcrypt.hash(password, 10);
+    data.tokenVersion = { increment: 1 };
+  }
   await prisma.user.update({ where: { id }, data });
   return serialize(await getUser(prisma, id));
 }

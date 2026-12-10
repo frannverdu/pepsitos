@@ -2,7 +2,7 @@ const { Router } = require('express');
 const authUser = require('../middleware/authUser');
 const validate = require('../middleware/validate');
 const rateLimit = require('../middleware/rateLimit');
-const { registerSchema, loginSchema, updateMeSchema, changePasswordSchema } = require('../validations/authValidation');
+const { deleteMeSchema, registerSchema, loginSchema, updateMeSchema, changePasswordSchema } = require('../validations/authValidation');
 const c = require('../controllers/authController');
 
 const router = Router();
@@ -13,6 +13,7 @@ router.post('/register', rateLimit({ max: 5, windowMs: 60 * 60 * 1000 }), valida
 router.get('/me', authUser, c.me);
 router.patch('/me', authUser, validate(updateMeSchema), c.updateMe);
 
-router.post('/me/password', authUser, validate(changePasswordSchema), c.changePassword);
+router.post('/me/password', authUser, rateLimit({ max: 10, windowMs: 15 * 60 * 1000 }), validate(changePasswordSchema), c.changePassword);
+router.post('/me/delete', authUser, rateLimit({ max: 10, windowMs: 15 * 60 * 1000 }), validate(deleteMeSchema), c.deleteMe);
 
 module.exports = router;

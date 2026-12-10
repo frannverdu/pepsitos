@@ -17,9 +17,10 @@ async function authUser(req, res, next) {
   // Se rechazan tokens de usuarios que ya no existen.
   const user = await prisma.user.findUnique({
     where: { id: payload.id },
-    select: { id: true, email: true, name: true, baseCurrency: true, isAdmin: true },
+    select: { id: true, email: true, name: true, baseCurrency: true, isAdmin: true, tokenVersion: true },
   });
-  if (!user) return res.status(401).json({ error: 'Token inválido o vencido' });
+  // Tokens de antes de un cambio de contraseña ya no sirven.
+  if (!user || (payload.tv ?? 0) !== user.tokenVersion) return res.status(401).json({ error: 'Token inválido o vencido' });
 
   req.user = user;
   next();

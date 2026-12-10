@@ -134,31 +134,45 @@ async function remove(prisma, userId, id) {
   await prisma.recurring.delete({ where: { id } });
 }
 
+// Corre la próxima fecha solo si nadie lo hizo antes (compara con la fecha leída).
+// Así dos pedidos a la vez (el resumen y los avisos piden processDue juntos, o un
+// doble toque en "Cargar") no cargan dos veces el mismo mes.
+async function claim(prisma, r) {
+  const next = advance(fromDate(r.nextDate), r.frequency, r.interval, r.anchorDay);
+  const ended = Boolean(r.endDate && next > fromDate(r.endDate));
+  const { count } = await prisma.recurring.updateMany({
+    where: { id: r.id, nextDate: r.nextDate, active: true },
+    data: { nextDate: toDate(next), active: !ended },
+  });
+  return count === 1;
+}
+
 // Carga el movimiento de una fecha y corre la próxima.
 async function emit(prisma, r, overrides = {}) {
   // Se requiere acá para evitar la dependencia circular con transactionService.
   const transactionService = require('./transactionService');
+  if (!(await claim(prisma, r))) throw new AppError('Ese gasto fijo ya se cargó', 409);
   const date = overrides.date ?? fromDate(r.nextDate);
-  const created = await transactionService.create(prisma, r.userId, {
-    kind: r.kind,
-    date,
-    description: r.description,
-    amount: overrides.amount ?? toNumber(r.amount),
-    currency: r.cardId ? r.currency : undefined,
-    accountId: r.accountId ?? undefined,
-    cardId: r.cardId ?? undefined,
-    categoryId: r.categoryId ?? undefined,
-    recurringId: r.id,
-  });
-  await moveNext(prisma, r);
+  const restore = () => prisma.recurring.update({ where: { id: r.id }, data: { nextDate: r.nextDate, active: r.active } });
+  let created;
+  try {
+    created = await transactionService.create(prisma, r.userId, {
+      kind: r.kind,
+      date,
+      description: r.description,
+      amount: overrides.amount ?? toNumber(r.amount),
+      currency: r.cardId ? r.currency : undefined,
+      accountId: r.accountId ?? undefined,
+      cardId: r.cardId ?? undefined,
+      categoryId: r.categoryId ?? undefined,
+      recurringId: r.id,
+    });
+  } catch (err) {
+    // No se pudo cargar (por ejemplo, la categoría ya no es válida): la fecha vuelve atrás.
+    await restore();
+    throw err;
+  }
   return created;
-}
-
-async function moveNext(prisma, r) {
-  const next = advance(fromDate(r.nextDate), r.frequency, r.interval, r.anchorDay);
-  const ended = r.endDate && next > fromDate(r.endDate);
-  await prisma.recurring.update({ where: { id: r.id }, data: { nextDate: toDate(next), active: !ended } });
-  return next;
 }
 
 // Registra la ocurrencia pendiente (con monto o fecha distintos si hace falta).
@@ -172,7 +186,7 @@ async function register(prisma, userId, id, overrides = {}) {
 async function skip(prisma, userId, id) {
   const r = await getOwned(prisma, userId, id);
   if (!r.active) throw new AppError('El gasto fijo está pausado o terminado', 400);
-  await moveNext(prisma, r);
+  if (!(await claim(prisma, r))) throw new AppError('Ese gasto fijo ya se salteó o se cargó', 409);
   return get(prisma, userId, id);
 }
 
@@ -189,9 +203,15 @@ async function processDue(prisma, userId, now = today()) {
         await prisma.recurring.update({ where: { id: r.id }, data: { active: false } });
         break;
       }
-      await emit(prisma, r);
-      count++;
+      try {
+        await emit(prisma, r);
+        count++;
+      } catch (err) {
+        // Otro pedido ya lo cargó: se sigue con lo que haya quedado.
+        if (err.statusCode !== 409) throw err;
+      }
       r = await prisma.recurring.findUnique({ where: { id: r.id } });
+      if (!r) break;
     }
   }
   return count;

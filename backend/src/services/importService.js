@@ -215,32 +215,51 @@ async function preview(prisma, userId, body) {
 
 async function commit(prisma, userId, { cardId, statementMonth, items }) {
   const card = await cardService.getOwned(prisma, userId, cardId);
+  // Se revisa todo antes de cargar nada, para no dejar el resumen a medias.
+  const catIds = [...new Set(items.map((it) => it.categoryId).filter(Boolean))];
+  const cats = new Map((await prisma.category.findMany({ where: { userId, id: { in: catIds } }, select: { id: true, kind: true } })).map((c) => [c.id, c]));
+  items.forEach((it, i) => {
+    const row = `Renglón ${i + 1} (${it.description || 'sin descripción'})`;
+    if (it.categoryId && !cats.has(it.categoryId)) throw new AppError(`${row}: la categoría no existe`, 400);
+    if (it.categoryId && cats.get(it.categoryId).kind !== it.kind) throw new AppError(`${row}: la categoría no corresponde al tipo`, 400);
+    if (it.installmentTotal > 1 && it.installmentNumber > it.installmentTotal) throw new AppError(`${row}: la cuota es mayor que la cantidad de cuotas`, 400);
+  });
+
+  // Si algo falla igual en el medio, se borra lo que se llegó a cargar.
+  const ids = [];
   let created = 0;
-  for (const it of items) {
-    const base = {
-      kind: it.kind,
-      cardId: card.id,
-      description: it.description,
-      amount: it.amount,
-      currency: it.currency,
-      categoryId: it.categoryId || undefined,
-      statementMonth,
-    };
-    if (it.kind === 'expense' && it.installmentTotal > 1 && it.installmentNumber >= 1) {
-      // Compra en cuotas ya empezada: se cargan esta cuota y las que faltan, en los
-      // resúmenes siguientes, con la fecha corrida un mes por cuota.
-      await transactionService.create(prisma, userId, {
-        ...base,
-        date: addMonthsToDate(it.date, it.installmentNumber - 1),
-        installments: it.installmentTotal,
-        installmentFrom: it.installmentNumber,
-        perInstallment: true,
-      });
-      created += it.installmentTotal - it.installmentNumber + 1;
-    } else {
-      await transactionService.create(prisma, userId, { ...base, date: it.date });
-      created++;
+  try {
+    for (const it of items) {
+      const base = {
+        kind: it.kind,
+        cardId: card.id,
+        description: it.description,
+        amount: it.amount,
+        currency: it.currency,
+        categoryId: it.categoryId || undefined,
+        statementMonth,
+      };
+      if (it.kind === 'expense' && it.installmentTotal > 1 && it.installmentNumber >= 1) {
+        // Compra en cuotas ya empezada: se cargan esta cuota y las que faltan, en los
+        // resúmenes siguientes, con la fecha corrida un mes por cuota.
+        const rows = await transactionService.create(prisma, userId, {
+          ...base,
+          date: addMonthsToDate(it.date, it.installmentNumber - 1),
+          installments: it.installmentTotal,
+          installmentFrom: it.installmentNumber,
+          perInstallment: true,
+        });
+        ids.push(...rows.map((r) => r.id));
+        created += rows.length;
+      } else {
+        const rows = await transactionService.create(prisma, userId, { ...base, date: it.date });
+        ids.push(...rows.map((r) => r.id));
+        created += rows.length;
+      }
     }
+  } catch (err) {
+    if (ids.length) await prisma.transaction.deleteMany({ where: { userId, id: { in: ids } } });
+    throw err;
   }
   return { created, statementMonth };
 }

@@ -23,4 +23,6 @@ const changePasswordSchema = Joi.object({
   password: Joi.string().min(6).max(100).required().label('La contraseña nueva'),
 });
 
-module.exports = { registerSchema, loginSchema, updateMeSchema, changePasswordSchema };
+const deleteMeSchema = Joi.object({ password: Joi.string().required().label('La contraseña') });
+
+module.exports = { deleteMeSchema, registerSchema, loginSchema, updateMeSchema, changePasswordSchema };

@@ -16,6 +16,8 @@ model User {
   baseCurrency      String             @default("ARS") @db.VarChar(4)
   // Puede crear y borrar usuarios.
   isAdmin           Boolean            @default(false)
+  // Sube al cambiar la contraseña: invalida las sesiones abiertas en otros dispositivos.
+  tokenVersion      Int                @default(0)
   // Último día en que se mandó el aviso diario por push (para no repetirlo).
   lastReminderOn    DateTime?          @db.Date
   createdAt         DateTime           @default(now())

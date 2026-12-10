@@ -5,6 +5,7 @@ import ShortcutTab from './ShortcutTab.vue';
 import UsersTab from './UsersTab.vue';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
+import { signOut } from '@/service/session';
 import { useCatalog } from '@/service/catalog';
 import { CURRENCIES, shortDate, toDateStr } from '@/utils/format';
 import { useToast } from 'primevue/usetoast';
@@ -13,7 +14,7 @@ import { useRoute } from 'vue-router';
 
 const route = useRoute();
 const toast = useToast();
-const { user, setUser } = useAuthStore();
+const { user, setUser, setAuth } = useAuthStore();
 const { reload } = useCatalog();
 
 const tab = ref(route.query.tab ?? 'general');
@@ -62,11 +63,27 @@ const pass = ref({ current: '', password: '', repeat: '' });
 async function changePassword() {
     if (pass.value.password !== pass.value.repeat) return toast.add({ severity: 'warn', summary: 'Las contraseñas nuevas no coinciden', life: 3000 });
     try {
-        await apiService.changePassword(pass.value.current, pass.value.password);
+        // Las sesiones de los otros dispositivos se cierran; esta sigue con el token nuevo.
+        const { token, user: u } = await apiService.changePassword(pass.value.current, pass.value.password);
+        setAuth(token, u);
         pass.value = { current: '', password: '', repeat: '' };
-        toast.add({ severity: 'success', summary: 'Contraseña cambiada', life: 2500 });
+        toast.add({ severity: 'success', summary: 'Contraseña cambiada', detail: 'Se cerró la sesión en los otros dispositivos.', life: 3500 });
     } catch (err) {
         toast.add({ severity: 'error', summary: err.message, life: 3000 });
+    }
+}
+
+// Borrar la cuenta
+const deleting = ref(null);
+async function deleteAccount() {
+    deleting.value.error = null;
+    deleting.value.loading = true;
+    try {
+        await apiService.deleteMe(deleting.value.password);
+        await signOut({ server: false });
+    } catch (err) {
+        deleting.value.error = err.message;
+        deleting.value.loading = false;
     }
 }
 
@@ -104,7 +121,16 @@ watch(baseCurrency, (v, old) => old && v !== old && saveBase(v));
                                 <Password v-model="pass.password" placeholder="Contraseña nueva" :feedback="false" toggleMask required fluid />
                                 <Password v-model="pass.repeat" placeholder="Repetir la nueva" :feedback="false" toggleMask required fluid />
                                 <Button type="submit" label="Cambiar" icon="pi pi-key" severity="secondary" class="self-start" />
+                                <small class="text-muted-color">Al cambiarla se cierra la sesión en los otros dispositivos.</small>
                             </form>
+                            <div class="flex flex-col gap-2 border-t border-surface pt-4">
+                                <label class="font-medium">Borrar mi cuenta</label>
+                                <small v-if="user?.isAdmin" class="text-muted-color">Sos administrador: para borrar tu cuenta primero dale el rol a otro usuario.</small>
+                                <template v-else>
+                                    <small class="text-muted-color">Se borran tus cuentas, tarjetas, movimientos y todo lo demás. No se puede deshacer: si querés, descargá antes el CSV.</small>
+                                    <Button label="Borrar mi cuenta" icon="pi pi-trash" severity="danger" outlined class="self-start" @click="deleting = { password: '', error: null, loading: false }" />
+                                </template>
+                            </div>
                         </div>
                     </TabPanel>
 
@@ -156,4 +182,16 @@ watch(baseCurrency, (v, old) => old && v !== old && saveBase(v));
             </Tabs>
         </template>
     </Card>
+
+    <Dialog :visible="Boolean(deleting)" modal header="Borrar mi cuenta" class="w-full max-w-sm" :breakpoints="{ '575px': '100vw' }" @update:visible="(v) => !v && (deleting = null)">
+        <form v-if="deleting" class="flex flex-col gap-4" @submit.prevent="deleteAccount">
+            <p class="m-0">Se van a borrar <b>todos tus datos</b> y no se pueden recuperar. Para confirmar, escribí tu contraseña.</p>
+            <Password v-model="deleting.password" inputId="del-pass" :feedback="false" toggleMask fluid placeholder="Contraseña" autocomplete="current-password" required />
+            <Message v-if="deleting.error" severity="error" size="small">{{ deleting.error }}</Message>
+            <div class="flex gap-2 justify-end">
+                <Button label="Cancelar" severity="secondary" outlined @click="deleting = null" />
+                <Button type="submit" label="Borrar todo" severity="danger" :loading="deleting.loading" />
+            </div>
+        </form>
+    </Dialog>
 </template>
