@@ -1,4 +1,5 @@
 <script setup>
+import CreditCardFace from '@/components/CreditCardFace.vue';
 import CardFormDialog from '@/components/CardFormDialog.vue';
 import StatementTotals from '@/components/StatementTotals.vue';
 import TransactionFormDialog from '@/components/TransactionFormDialog.vue';
@@ -41,21 +42,23 @@ const usage = computed(() => (card.value?.creditLimit ? Math.min(100, Math.max(0
             <Button label="Nuevo gasto" icon="pi pi-plus" @click="addDialog = true" />
         </div>
 
-        <Card>
-            <template #title>
-                <div class="flex items-center gap-2"><i class="pi pi-credit-card text-xl" :style="{ color: card.color }" />{{ card.name }}</div>
-            </template>
-            <template #subtitle>Cierra el {{ card.closingDay }} · vence el {{ card.dueDay }}</template>
-            <template #content>
-                <div v-if="card.creditLimit" class="flex flex-col gap-2">
-                    <ProgressBar :value="usage" :showValue="false" style="height: 0.5rem" />
-                    <small class="text-muted-color">
-                        Usado {{ money(card.used, card.currency) }} · disponible {{ money(card.available, card.currency) }} de {{ money(card.creditLimit, card.currency) }}
-                    </small>
-                </div>
-                <small v-else class="text-muted-color">Sin límite cargado.</small>
-            </template>
-        </Card>
+        <div class="grid grid-cols-1 md:grid-cols-[minmax(0,22rem)_1fr] gap-4 items-stretch">
+            <CreditCardFace :card="card" />
+            <Card>
+                <template #title>Límite</template>
+                <template #content>
+                    <div v-if="card.creditLimit" class="flex flex-col gap-3">
+                        <div class="flex flex-wrap gap-x-8 gap-y-2">
+                            <div><small class="text-muted-color block">Usado</small><b class="text-lg amount">{{ money(card.used, card.currency) }}</b></div>
+                            <div><small class="text-muted-color block">Disponible</small><b class="text-lg amount">{{ money(card.available, card.currency) }}</b></div>
+                            <div><small class="text-muted-color block">Límite</small><b class="text-lg amount">{{ money(card.creditLimit, card.currency) }}</b></div>
+                        </div>
+                        <ProgressBar :value="usage" :showValue="false" style="height: 0.5rem" :pt="{ value: { style: { background: card.color } } }" />
+                    </div>
+                    <small v-else class="text-muted-color">Sin límite cargado. Podés ponerlo desde Editar.</small>
+                </template>
+            </Card>
+        </div>
 
         <Card :pt="{ body: { class: 'p-0!' } }" class="overflow-hidden">
             <template #content>

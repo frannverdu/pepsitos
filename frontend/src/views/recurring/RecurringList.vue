@@ -1,4 +1,5 @@
 <script setup>
+import Spot from '@/components/art/Spot.vue';
 import RecurringFormDialog from '@/components/RecurringFormDialog.vue';
 import { apiService } from '@/service/api';
 import { useCatalog } from '@/service/catalog';
@@ -92,7 +93,7 @@ const canAdd = computed(() => catalog.accounts.length || catalog.cards.length);
             <Card v-if="!items.length">
                 <template #content>
                     <div class="text-center py-6 flex flex-col items-center gap-3">
-                        <i class="pi pi-replay text-4xl text-muted-color" />
+                        <Spot name="replay" />
                         <div class="font-semibold">Todavía no cargaste gastos fijos</div>
                         <p class="text-muted-color m-0 max-w-md">Alquiler, expensas, servicios, suscripciones (también en dólares), el sueldo... Se cargan solos o te avisan cuando toca pagarlos.</p>
                     </div>

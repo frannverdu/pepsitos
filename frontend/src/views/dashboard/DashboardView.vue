@@ -1,7 +1,11 @@
 <script setup>
 import MonthPicker from '@/components/MonthPicker.vue';
 import StatementTotals from '@/components/StatementTotals.vue';
+import Spot from '@/components/art/Spot.vue';
+import CountUp from '@/components/CountUp.vue';
+import CoinsArt from '@/components/art/CoinsArt.vue';
 import { apiService } from '@/service/api';
+import { useAuthStore } from '@/service/authStore';
 import { useCatalog } from '@/service/catalog';
 import { useReminders } from '@/service/reminders';
 import { categoryLabel, currentMonth, money, monthName, shortDate, STATEMENT_STATUS } from '@/utils/format';
@@ -41,6 +45,16 @@ const review = computed(() => reminders.items.filter((r) => r.type === 'anomaly'
 watch([month, () => catalog.version], load, { immediate: true });
 watch(month, (m) => router.replace({ query: { mes: m } }));
 
+// Saludo según la hora.
+const { user } = useAuthStore();
+const greeting = computed(() => {
+    const h = new Date().getHours();
+    const hi = h < 6 ? 'Buenas noches' : h < 13 ? 'Buen día' : h < 20 ? 'Buenas tardes' : 'Buenas noches';
+    const first = (user.value?.name ?? '').split(' ')[0];
+    return first ? `${hi}, ${first} 👋` : `${hi} 👋`;
+});
+const today = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+
 const empty = computed(() => !catalog.accounts.length && !catalog.cards.length);
 
 const chart = computed(() => {
@@ -57,7 +71,7 @@ const chart = computed(() => {
             colors: cats.map((c) => c.color),
             legend: { show: false },
             dataLabels: { enabled: false },
-            stroke: { width: 2, colors: [dark.value ? '#18181b' : '#ffffff'] },
+            stroke: { width: 2, colors: [dark.value ? '#1a1626' : '#ffffff'] },
             tooltip: { y: { formatter: (v) => money(v, data.value.baseCurrency) } },
             plotOptions: {
                 pie: {
@@ -82,13 +96,14 @@ const hero = computed(() => {
     const base = d.baseCurrency;
     const balance = d.income - d.expense;
     return {
-        netWorth: money(d.netWorth, base),
+        netWorth: d.netWorth,
+        fmt: (v) => money(v, base),
         hint: `Cuentas ${money(d.assets, base)}${d.investments ? ` + inversiones ${money(d.investments, base)}` : ''} − tarjetas ${money(d.cardDebt, base)}`,
         to: d.investments ? '/patrimonio' : null,
         stats: [
-            { label: 'Ingresos', value: money(d.income, base), icon: 'pi pi-arrow-down-left' },
-            { label: 'Gastos', value: money(d.expense, base), icon: 'pi pi-arrow-up-right' },
-            { label: 'Balance', value: money(balance, base), icon: balance >= 0 ? 'pi pi-face-smile' : 'pi pi-exclamation-circle' }
+            { label: 'Ingresos', value: d.income, icon: 'pi pi-arrow-down-left' },
+            { label: 'Gastos', value: d.expense, icon: 'pi pi-arrow-up-right' },
+            { label: 'Balance', value: balance, icon: balance >= 0 ? 'pi pi-face-smile' : 'pi pi-exclamation-circle' }
         ],
         // Qué parte de lo que entró ya se gastó.
         spentPct: d.income > 0 ? Math.min(Math.round((d.expense / d.income) * 100), 999) : null
@@ -103,95 +118,146 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
 </script>
 
 <template>
-    <div v-if="empty" class="flex justify-center">
-        <Card class="max-w-xl">
-            <template #title>Empezá por tus cuentas</template>
+    <div v-if="empty" class="flex justify-center pt-4">
+        <Card class="max-w-xl w-full">
             <template #content>
-                <p class="m-0 text-muted-color">
-                    Cargá tus cuentas (banco, efectivo, billeteras, cuentas en dólares) y tus tarjetas de crédito con su día de cierre y vencimiento.
-                </p>
-            </template>
-            <template #footer>
-                <div class="flex gap-2">
-                    <Button label="Agregar cuenta" icon="pi pi-wallet" @click="router.push({ path: '/cuentas', query: { nueva: 1 } })" />
-                    <Button label="Agregar tarjeta" icon="pi pi-credit-card" severity="secondary" outlined @click="router.push({ path: '/tarjetas', query: { nueva: 1 } })" />
+                <div class="flex flex-col items-center text-center gap-3 py-4">
+                    <Spot name="wallet" />
+                    <h2 class="text-xl font-bold m-0">¡Arranquemos!</h2>
+                    <p class="m-0 text-muted-color max-w-md">
+                        Empezá por tus cuentas (banco, efectivo, billeteras, cuentas en dólares) y tus tarjetas de crédito con su día de cierre y vencimiento.
+                    </p>
+                    <div class="flex flex-wrap justify-center gap-2 mt-2">
+                        <Button label="Agregar cuenta" icon="pi pi-wallet" @click="router.push({ path: '/cuentas', query: { nueva: 1 } })" />
+                        <Button label="Agregar tarjeta" icon="pi pi-credit-card" severity="secondary" outlined @click="router.push({ path: '/tarjetas', query: { nueva: 1 } })" />
+                    </div>
                 </div>
             </template>
         </Card>
     </div>
 
     <div v-else class="flex flex-col gap-4">
-        <MonthPicker v-model="month" />
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <div class="text-lg font-bold">{{ greeting }}</div>
+                <div class="text-sm text-muted-color first-letter:uppercase">{{ today }}</div>
+            </div>
+            <MonthPicker v-model="month" />
+        </div>
         <Message v-if="error" severity="error">{{ error }}</Message>
         <Message v-if="data?.missingRates.length" severity="warn">
             Falta la cotización de {{ data.missingRates.join(', ') }} a {{ data.baseCurrency }}: esos montos no se suman en los totales.
             <router-link to="/ajustes?tab=rates" class="font-semibold">Cargar cotización</router-link>
         </Message>
 
-        <section v-if="hero" class="hero-card text-white" :class="{ 'cursor-pointer': hero.to }" @click="hero.to && router.push(hero.to)">
+        <section v-if="hero" class="hero-card pop-in text-white" :class="{ 'cursor-pointer': hero.to }" @click="hero.to && router.push(hero.to)">
             <div class="relative z-1 flex flex-col gap-5">
-                <div class="flex flex-wrap items-end justify-between gap-3">
-                    <div>
-                        <div class="text-white/75 font-medium flex items-center gap-2"><i class="pi pi-sparkles" />Patrimonio</div>
-                        <div class="text-4xl sm:text-5xl font-extrabold tracking-tight amount mt-1">{{ hero.netWorth }}</div>
-                        <small class="text-white/70 block mt-1">{{ hero.hint }}</small>
-                    </div>
-                    <div v-if="hero.spentPct !== null" class="spent-pill">
-                        <b class="text-lg sm:text-2xl">{{ hero.spentPct }}%</b>
-                        <span class="text-white/80 text-xs sm:text-sm leading-tight">gastado de<br class="hidden sm:block" /> lo que entró</span>
+                <div class="pr-24 sm:pr-48">
+                    <div class="text-white/80 font-medium">Patrimonio</div>
+                    <CountUp :value="hero.netWorth" :format="hero.fmt" class="block text-4xl sm:text-5xl font-extrabold tracking-tight mt-1" />
+                    <small class="text-white/75 block mt-1">{{ hero.hint }}</small>
+                    <div v-if="hero.spentPct !== null" class="spent-pill mt-3">
+                        <b>{{ hero.spentPct }}%</b>
+                        <span>gastado de lo que entró</span>
                     </div>
                 </div>
                 <div class="grid grid-cols-3 gap-2 sm:gap-3">
                     <div v-for="s in hero.stats" :key="s.label" class="hero-stat">
                         <span class="flex items-center gap-1.5 text-white/75 text-xs sm:text-sm"><i :class="s.icon" class="text-xs" />{{ s.label }}</span>
-                        <span class="block font-bold text-[0.8rem] sm:text-lg amount mt-0.5 truncate">{{ s.value }}</span>
+                        <CountUp :value="s.value" :format="hero.fmt" class="block font-bold text-[0.8rem] sm:text-lg mt-0.5 truncate" />
                     </div>
                 </div>
             </div>
-            <div class="hero-blob hero-blob-1" />
-            <div class="hero-blob hero-blob-2" />
+            <CoinsArt class="hero-art float" />
         </section>
         <Skeleton v-else height="12rem" border-radius="24px" />
 
         <div class="grid grid-cols-1 xl:grid-cols-5 gap-4 items-start">
-            <Card class="xl:col-span-3">
-                <template #title>Gastos por categoría · <span class="capitalize">{{ monthName(month) }}</span></template>
-                <template #content>
-                    <p v-if="data && !data.byCategory.length" class="text-muted-color text-center py-8 m-0">No hay gastos este mes.</p>
-                    <div v-else-if="data" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-                        <VueApexCharts type="donut" height="280" :options="chart.options" :series="chart.series" />
-                        <ul class="list-none p-0 m-0 flex flex-col gap-3">
-                            <li v-for="c in data.byCategory" :key="c.categoryId ?? 'none'">
-                                <button
-                                    type="button"
-                                    class="flex flex-col gap-1 w-full text-left border-0 bg-transparent text-color hover:bg-emphasis rounded-md p-1 -m-1 cursor-pointer"
-                                    @click="hasDetail(c) ? (open = open === c.categoryId ? null : c.categoryId) : router.push({ path: '/movimientos', query: { mes: month, categoria: c.categoryId ?? undefined } })"
-                                >
-                                    <div class="flex justify-between gap-2 w-full">
-                                        <span class="flex items-center gap-2">
-                                            <span class="w-3 h-3 rounded-full" :style="{ background: c.color }" />{{ c.name }}
-                                            <i v-if="hasDetail(c)" class="pi text-xs text-muted-color" :class="open === c.categoryId ? 'pi-chevron-up' : 'pi-chevron-down'" />
-                                        </span>
-                                        <span class="amount font-semibold">{{ money(c.total, data.baseCurrency) }}</span>
-                                    </div>
-                                    <ProgressBar :value="Math.round((c.total / data.expense) * 100)" :showValue="false" class="w-full" style="height: 0.4rem" :pt="{ value: { style: { background: c.color } } }" />
-                                </button>
-                                <ul v-if="open === c.categoryId" class="list-none pl-5 m-0 mt-2 flex flex-col gap-1 text-sm">
-                                    <li v-for="sub in c.children" :key="sub.categoryId ?? 'none'">
-                                        <router-link :to="{ path: '/movimientos', query: { mes: month, categoria: sub.categoryId ?? undefined } }" class="flex justify-between no-underline text-color hover:underline">
-                                            <span class="text-muted-color">{{ sub.name }}</span>
-                                            <span class="amount">{{ money(sub.total, data.baseCurrency) }} <span class="text-muted-color">· {{ Math.round((sub.total / c.total) * 100) }}%</span></span>
-                                        </router-link>
-                                    </li>
-                                </ul>
+            <div class="xl:col-span-3 flex flex-col gap-4 stagger">
+                <Card>
+                    <template #title>Gastos por categoría · <span class="capitalize">{{ monthName(month) }}</span></template>
+                    <template #content>
+                        <div v-if="data && !data.byCategory.length" class="text-muted-color text-center py-6 flex flex-col items-center gap-2"><Spot name="list" />No hay gastos este mes.</div>
+                        <div v-else-if="data" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                            <VueApexCharts type="donut" height="280" :options="chart.options" :series="chart.series" />
+                            <ul class="list-none p-0 m-0 flex flex-col gap-3">
+                                <li v-for="c in data.byCategory" :key="c.categoryId ?? 'none'">
+                                    <button
+                                        type="button"
+                                        class="flex flex-col gap-1 w-full text-left border-0 bg-transparent text-color hover:bg-emphasis rounded-md p-1 -m-1 cursor-pointer"
+                                        @click="hasDetail(c) ? (open = open === c.categoryId ? null : c.categoryId) : router.push({ path: '/movimientos', query: { mes: month, categoria: c.categoryId ?? undefined } })"
+                                    >
+                                        <div class="flex justify-between gap-2 w-full">
+                                            <span class="flex items-center gap-2">
+                                                <span class="w-3 h-3 rounded-full" :style="{ background: c.color }" />{{ c.name }}
+                                                <i v-if="hasDetail(c)" class="pi text-xs text-muted-color" :class="open === c.categoryId ? 'pi-chevron-up' : 'pi-chevron-down'" />
+                                            </span>
+                                            <span class="amount font-semibold">{{ money(c.total, data.baseCurrency) }}</span>
+                                        </div>
+                                        <ProgressBar :value="Math.round((c.total / data.expense) * 100)" :showValue="false" class="w-full" style="height: 0.4rem" :pt="{ value: { style: { background: c.color } } }" />
+                                    </button>
+                                    <ul v-if="open === c.categoryId" class="list-none pl-5 m-0 mt-2 flex flex-col gap-1 text-sm">
+                                        <li v-for="sub in c.children" :key="sub.categoryId ?? 'none'">
+                                            <router-link :to="{ path: '/movimientos', query: { mes: month, categoria: sub.categoryId ?? undefined } }" class="flex justify-between no-underline text-color hover:underline">
+                                                <span class="text-muted-color">{{ sub.name }}</span>
+                                                <span class="amount">{{ money(sub.total, data.baseCurrency) }} <span class="text-muted-color">· {{ Math.round((sub.total / c.total) * 100) }}%</span></span>
+                                            </router-link>
+                                        </li>
+                                    </ul>
+                                </li>
+                            </ul>
+                        </div>
+                        <Skeleton v-else height="16rem" />
+                    </template>
+                </Card>
+                <Card>
+                    <template #title>
+                        <span class="flex items-center justify-between gap-2">Cuentas <router-link to="/cuentas" class="text-sm font-normal no-underline text-primary">Ver todas</router-link></span>
+                    </template>
+                    <template #content>
+                        <ul class="list-none p-0 m-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <li v-for="a in data?.accounts ?? []" :key="a.id">
+                                <router-link :to="{ path: '/movimientos', query: { cuenta: a.id } }" class="row-link">
+                                    <span class="icon-chip text-white" :style="{ background: a.color }"><i class="pi pi-wallet" /></span>
+                                    <span class="flex-1 min-w-0 truncate font-medium">{{ a.name }}</span>
+                                    <span class="amount font-semibold" :class="{ 'text-red-500': a.balance < 0 }">{{ money(a.balance, a.currency) }}</span>
+                                </router-link>
                             </li>
                         </ul>
-                    </div>
-                    <Skeleton v-else height="16rem" />
-                </template>
-            </Card>
+                    </template>
+                </Card>
+                <Card>
+                    <template #title>
+                        <span class="flex items-center justify-between gap-2">Tarjetas <router-link to="/tarjetas" class="text-sm font-normal no-underline text-primary">Ver todas</router-link></span>
+                    </template>
+                    <template #content>
+                        <p v-if="data && !data.cards.length" class="text-muted-color m-0">No hay tarjetas.</p>
+                        <ul class="list-none p-0 m-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <li v-for="c in data?.cards ?? []" :key="c.id">
+                                <router-link :to="`/tarjetas/${c.id}`" class="row-link items-start!">
+                                    <span class="icon-chip text-white" :style="{ background: c.color }"><i class="pi pi-credit-card" /></span>
+                                    <span class="flex-1 min-w-0">
+                                        <span class="block font-medium truncate">{{ c.name }}</span>
+                                        <small class="text-muted-color">Cierra {{ shortDate(c.currentStatement.closingDate) }}</small>
+                                        <Tag
+                                            v-if="pendingStatement(c)"
+                                            class="mt-1 block! w-fit text-xs!"
+                                            :severity="STATEMENT_STATUS[c.lastStatement.status].severity"
+                                            :value="`${STATEMENT_STATUS[c.lastStatement.status].label} ${shortDate(c.lastStatement.dueDate)}`"
+                                        />
+                                    </span>
+                                    <span class="flex flex-col items-end gap-1">
+                                        <StatementTotals :totals="c.currentStatement.totals" />
+                                        <StatementTotals v-if="pendingStatement(c)" :totals="c.lastStatement.totals" class="text-sm text-muted-color" />
+                                    </span>
+                                </router-link>
+                            </li>
+                        </ul>
+                    </template>
+                </Card>
+            </div>
 
-            <div class="xl:col-span-2 flex flex-col gap-4">
+            <div class="xl:col-span-2 flex flex-col gap-4 stagger">
                 <Card v-if="review.length">
                     <template #title>
                         <span class="flex items-center gap-2"><i class="pi pi-eye text-orange-500" />Para revisar</span>
@@ -234,43 +300,6 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
                     </template>
                 </Card>
 
-                <Card>
-                    <template #title>Cuentas</template>
-                    <template #content>
-                        <ul class="list-none p-0 m-0 divide-y divide-surface-200 dark:divide-surface-700">
-                            <li v-for="a in data?.accounts ?? []" :key="a.id">
-                                <router-link :to="{ path: '/movimientos', query: { cuenta: a.id } }" class="flex justify-between items-center py-3 no-underline text-color">
-                                    <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full" :style="{ background: a.color }" />{{ a.name }}</span>
-                                    <span class="amount font-semibold" :class="{ 'text-red-500': a.balance < 0 }">{{ money(a.balance, a.currency) }}</span>
-                                </router-link>
-                            </li>
-                        </ul>
-                    </template>
-                </Card>
-
-                <Card>
-                    <template #title>Tarjetas</template>
-                    <template #content>
-                        <p v-if="data && !data.cards.length" class="text-muted-color m-0">No hay tarjetas.</p>
-                        <ul class="list-none p-0 m-0 divide-y divide-surface-200 dark:divide-surface-700">
-                            <li v-for="c in data?.cards ?? []" :key="c.id">
-                                <router-link :to="`/tarjetas/${c.id}`" class="flex flex-col gap-2 py-3 no-underline text-color">
-                                    <div class="flex justify-between items-start gap-2">
-                                        <span class="flex items-center gap-2"><i class="pi pi-credit-card" :style="{ color: c.color }" />{{ c.name }}</span>
-                                        <span class="flex flex-col items-end">
-                                            <small class="text-muted-color">Actual · cierra {{ shortDate(c.currentStatement.closingDate) }}</small>
-                                            <StatementTotals :totals="c.currentStatement.totals" />
-                                        </span>
-                                    </div>
-                                    <div v-if="pendingStatement(c)" class="flex justify-between items-center gap-2">
-                                        <Tag :severity="STATEMENT_STATUS[c.lastStatement.status].severity" :value="`${STATEMENT_STATUS[c.lastStatement.status].label} · vence ${shortDate(c.lastStatement.dueDate)}`" />
-                                        <StatementTotals :totals="c.lastStatement.totals" />
-                                    </div>
-                                </router-link>
-                            </li>
-                        </ul>
-                    </template>
-                </Card>
             </div>
         </div>
     </div>
@@ -282,8 +311,7 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
     overflow: hidden;
     border-radius: 1.5rem;
     padding: 1.5rem;
-    background: var(--brand-gradient);
-    box-shadow: 0 20px 40px -20px rgb(124 58 237 / 0.6);
+    background: #7c3aed;
 }
 @media (min-width: 640px) {
     .hero-card {
@@ -291,46 +319,55 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
     }
 }
 .hero-stat {
-    background: rgb(255 255 255 / 0.14);
-    border: 1px solid rgb(255 255 255 / 0.2);
+    background: #6d28d9;
     border-radius: 1rem;
     padding: 0.65rem 0.8rem;
     min-width: 0;
 }
 .spent-pill {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0.45rem 0.85rem;
+    gap: 0.45rem;
+    padding: 0.3rem 0.75rem;
     border-radius: 999px;
-    background: rgb(255 255 255 / 0.16);
-    border: 1px solid rgb(255 255 255 / 0.22);
+    background: #fbbf24;
+    color: #451a03;
+    font-size: 0.85rem;
 }
 @media (max-width: 639px) {
     .hero-stat {
         padding: 0.55rem 0.6rem;
     }
 }
-.hero-blob {
+.row-link {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem;
+    border-radius: 0.9rem;
+    text-decoration: none;
+    color: var(--p-text-color);
+    background: var(--p-surface-50);
+}
+.app-dark .row-link {
+    background: var(--p-surface-800);
+}
+.row-link:hover {
+    background: var(--p-content-hover-background);
+}
+.hero-art {
     position: absolute;
-    border-radius: 999px;
-    filter: blur(50px);
+    right: 0.5rem;
+    top: 0.75rem;
+    width: 11rem;
     pointer-events: none;
 }
-.hero-blob-1 {
-    width: 16rem;
-    height: 16rem;
-    right: -4rem;
-    top: -6rem;
-    background: #f472b6;
-    opacity: 0.6;
-}
-.hero-blob-2 {
-    width: 12rem;
-    height: 12rem;
-    left: 30%;
-    bottom: -8rem;
-    background: #fbbf24;
-    opacity: 0.3;
+@media (max-width: 639px) {
+    .hero-art {
+        width: 7.5rem;
+        right: -0.5rem;
+        top: 0.25rem;
+        opacity: 0.9;
+    }
 }
 </style>

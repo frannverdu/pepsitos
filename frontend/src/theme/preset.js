@@ -24,10 +24,24 @@ export default definePreset(Aura, {
             800: '{violet.800}',
             900: '{violet.900}',
             950: '{violet.950}',
-            color: 'light-dark({primary.600}, {primary.400})',
-            contrastColor: 'light-dark(#ffffff, {surface.950})',
-            hoverColor: 'light-dark({primary.700}, {primary.300})',
-            activeColor: 'light-dark({primary.800}, {primary.200})'
+            color: 'light-dark({primary.600}, {primary.500})',
+            contrastColor: '#ffffff',
+            hoverColor: 'light-dark({primary.700}, {primary.400})',
+            activeColor: 'light-dark({primary.800}, {primary.300})'
+        },
+        surface: {
+            0: '#ffffff',
+            50: 'light-dark({slate.50}, #f7f6fb)',
+            100: 'light-dark({slate.100}, #ecebf3)',
+            200: 'light-dark({slate.200}, #d9d6e6)',
+            300: 'light-dark({slate.300}, #b9b4cc)',
+            400: 'light-dark({slate.400}, #8f88a8)',
+            500: 'light-dark({slate.500}, #6b6585)',
+            600: 'light-dark({slate.600}, #4f4a66)',
+            700: 'light-dark({slate.700}, #36314a)',
+            800: 'light-dark({slate.800}, #241f35)',
+            900: 'light-dark({slate.900}, #1a1626)',
+            950: 'light-dark({slate.950}, #0f0c18)',
         },
         formField: {
             paddingX: '0.75rem',

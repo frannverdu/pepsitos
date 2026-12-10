@@ -5,12 +5,15 @@
 :root {
     --brand-from: #7c3aed;
     --brand-to: #db2777;
-    --brand-gradient: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 45%, #db2777 100%);
+    --brand: #7c3aed;
+    --brand-ink: #2e1065;
+    --brand-soft: #ede9fe;
+    --accent: #fbbf24;
     --app-bg: #f6f5fb;
 }
 
 .app-dark {
-    --app-bg: #0c0a14;
+    --app-bg: #0f0c18;
 }
 
 html {
@@ -39,37 +42,12 @@ h3,
     white-space: nowrap;
 }
 
-/* Marca */
-.brand-gradient {
-    background: var(--brand-gradient);
-}
-.brand-text {
-    background: var(--brand-gradient);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-}
-
 /* Tarjetas: borde sutil además de la sombra (se ve mejor sobre el fondo lila). */
 .p-card {
     border: 1px solid color-mix(in srgb, var(--p-surface-200) 70%, transparent);
 }
 .app-dark .p-card {
     border-color: color-mix(in srgb, var(--p-surface-700) 60%, transparent);
-}
-
-/* Botón principal con el degradé de la marca. */
-.btn-brand.p-button:not(.p-button-text):not(.p-button-outlined) {
-    background: var(--brand-gradient);
-    border-color: transparent;
-    color: #fff;
-    box-shadow: 0 8px 20px -6px rgb(124 58 237 / 0.55);
-}
-.btn-brand.p-button:not(:disabled):hover {
-    filter: brightness(1.06);
-    background: var(--brand-gradient);
-    border-color: transparent;
-    color: #fff;
 }
 
 /* Ícono redondo de color para KPIs y listas. */
@@ -83,10 +61,11 @@ h3,
     flex-shrink: 0;
 }
 
+/* ---------- Animaciones ---------- */
 @keyframes fade-up {
     from {
         opacity: 0;
-        transform: translateY(6px);
+        transform: translateY(8px);
     }
     to {
         opacity: 1;
@@ -96,8 +75,91 @@ h3,
 .fade-up {
     animation: fade-up 0.35s ease-out both;
 }
+
+/* Hijos que aparecen de a uno. */
+.stagger > * {
+    animation: fade-up 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.stagger > *:nth-child(2) { animation-delay: 0.06s; }
+.stagger > *:nth-child(3) { animation-delay: 0.12s; }
+.stagger > *:nth-child(4) { animation-delay: 0.18s; }
+.stagger > *:nth-child(5) { animation-delay: 0.24s; }
+.stagger > *:nth-child(6) { animation-delay: 0.3s; }
+.stagger > *:nth-child(n + 7) { animation-delay: 0.34s; }
+
+@keyframes pop-in {
+    from {
+        opacity: 0;
+        transform: scale(0.96) translateY(6px);
+    }
+}
+.pop-in {
+    animation: pop-in 0.5s cubic-bezier(0.2, 1.2, 0.3, 1) both;
+}
+
+/* Dibujos que flotan y destellos que titilan. */
+@keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+}
+.float {
+    animation: float 4s ease-in-out infinite;
+}
+@keyframes twinkle {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.7); }
+}
+.twinkle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: twinkle 2.4s ease-in-out infinite;
+}
+.twinkle-late {
+    animation-delay: 1.2s;
+}
+
+/* Barras de progreso que se llenan al aparecer. */
+@keyframes bar-grow {
+    from { transform: scaleX(0); }
+}
+.p-progressbar-value {
+    transform-origin: left center;
+    animation: bar-grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Campanita cuando hay algo urgente. */
+@keyframes ring {
+    0%, 60%, 100% { transform: rotate(0); }
+    65% { transform: rotate(14deg); }
+    72% { transform: rotate(-12deg); }
+    79% { transform: rotate(8deg); }
+    86% { transform: rotate(-5deg); }
+}
+.bell-ring .pi-bell {
+    display: inline-block;
+    transform-origin: 50% 10%;
+    animation: ring 3.5s ease-in-out infinite;
+}
+
+/* Botones y filas: un poquito de rebote al tocar. */
+.p-button:not(:disabled):active {
+    transform: scale(0.97);
+}
+.p-button {
+    transition:
+        transform 0.12s,
+        background 0.2s,
+        color 0.2s,
+        border-color 0.2s,
+        box-shadow 0.2s;
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .fade-up {
-        animation: none;
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
     }
 }

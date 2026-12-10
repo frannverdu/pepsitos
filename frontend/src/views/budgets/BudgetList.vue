@@ -1,4 +1,5 @@
 <script setup>
+import Spot from '@/components/art/Spot.vue';
 import CategorySelect from '@/components/CategorySelect.vue';
 import MonthPicker from '@/components/MonthPicker.vue';
 import { apiService } from '@/service/api';
@@ -161,7 +162,7 @@ async function createSuggested() {
         <Card v-else-if="data && !data.items.length">
             <template #content>
                 <div class="text-center py-6 flex flex-col items-center gap-3">
-                    <i class="pi pi-chart-bar text-4xl text-muted-color" />
+                    <Spot name="chart-bar" />
                     <div class="font-semibold">Todavía no tenés presupuestos</div>
                     <p class="text-muted-color m-0 max-w-md">
                         Poné un tope por mes para cada categoría (o para el total) y te avisamos cuando llegues al 80% y si te pasás. Las compras con tarjeta cuentan en el mes en que las hiciste.
@@ -199,7 +200,7 @@ async function createSuggested() {
                 </template>
             </Card>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 stagger">
                 <Card v-for="b in byCategory" :key="b.id" class="cursor-pointer" @click="openMovements(b)">
                     <template #content>
                         <div class="flex flex-col gap-2">

@@ -78,7 +78,7 @@ async function submit() {
                 <InputText id="r-code" v-model="form.code" required autocomplete="off" />
             </div>
             <Message v-if="error" severity="error" size="small">{{ error }}</Message>
-            <Button type="submit" label="Crear cuenta" icon="pi pi-arrow-right" iconPos="right" size="large" class="btn-brand mt-2" :loading="loading" />
+            <Button type="submit" label="Crear cuenta" icon="pi pi-arrow-right" iconPos="right" size="large" class="mt-2" :loading="loading" />
             <p class="text-center text-sm text-muted-color m-0">
                 ¿Ya tenés cuenta? <router-link :to="{ name: 'login', query: route.query }" class="font-bold text-primary no-underline">Entrá</router-link>
             </p>

@@ -149,7 +149,7 @@ const initials = computed(() =>
                 <Button v-if="showBack" icon="pi pi-arrow-left" text rounded severity="secondary" aria-label="Volver" @click="router.back()" />
                 <img v-else src="/icon.svg" alt="" width="30" height="30" class="lg:hidden rounded-lg mr-1" />
                 <h1 class="m-0 text-xl sm:text-2xl font-bold flex-1 truncate pl-1 tracking-tight">{{ route.meta.title }}</h1>
-                <OverlayBadge v-if="reminders.length" :value="reminders.length" :severity="urgent ? 'danger' : 'info'" size="small" class="mr-1">
+                <OverlayBadge v-if="reminders.length" :value="reminders.length" :severity="urgent ? 'danger' : 'info'" size="small" class="mr-1" :class="{ 'bell-ring': urgent }">
                     <Button icon="pi pi-bell" text rounded severity="secondary" aria-label="Avisos" @click="bell.toggle($event)" />
                 </OverlayBadge>
                 <Button v-else icon="pi pi-bell" text rounded severity="secondary" aria-label="Avisos" @click="bell.toggle($event)" />
@@ -200,18 +200,18 @@ const initials = computed(() =>
             icon="pi pi-plus"
             rounded
             size="large"
-            class="btn-brand hidden! lg:inline-flex! fixed! right-8 bottom-8 z-20 w-15! h-15! text-xl!"
+            class="fab hidden! lg:inline-flex! fixed! right-8 bottom-8 z-20 w-15! h-15! text-xl!"
             aria-label="Nuevo movimiento"
             v-tooltip.left="'Nuevo movimiento'"
             @click="add"
         />
 
         <!-- Barra inferior en el celular -->
-        <nav class="tabbar lg:hidden fixed z-20 inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <nav class="tabbar slide-up lg:hidden fixed z-20 inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div class="grid grid-cols-5 items-center">
                 <template v-for="t in TABS" :key="t.to ?? 'add'">
                     <div v-if="t.add" class="flex justify-center">
-                        <Button icon="pi pi-plus" rounded aria-label="Nuevo movimiento" class="btn-brand w-13! h-13! -translate-y-4 text-lg!" @click="add" />
+                        <Button icon="pi pi-plus" rounded aria-label="Nuevo movimiento" class="fab w-13! h-13! -translate-y-4 text-lg!" @click="add" />
                     </div>
                     <router-link v-else :to="t.to" class="tab" :class="{ 'tab-active': isActive(t.to) }">
                         <i :class="t.icon" class="text-lg" />
@@ -234,8 +234,8 @@ const initials = computed(() =>
     background: var(--p-surface-0);
     border-right: 1px solid color-mix(in srgb, var(--p-surface-200) 70%, transparent);
 }
-:global(.app-dark) .sidebar {
-    background: #110e1b;
+.app-dark .sidebar {
+    background: var(--p-surface-900);
     border-right-color: color-mix(in srgb, var(--p-surface-700) 50%, transparent);
 }
 .nav-title {
@@ -295,7 +295,7 @@ const initials = computed(() =>
     cursor: pointer;
     font: inherit;
 }
-:global(.app-dark) .user-card {
+.app-dark .user-card {
     border-color: var(--p-surface-700);
 }
 .user-card:hover {
@@ -308,7 +308,7 @@ const initials = computed(() =>
     width: 2.5rem;
     height: 2.5rem;
     border-radius: 0.85rem;
-    background: var(--brand-gradient);
+    background: var(--p-primary-color);
     color: #fff;
     font-weight: 700;
     font-size: 0.9rem;
@@ -328,15 +328,42 @@ const initials = computed(() =>
 }
 .tabbar {
     border-radius: 1.4rem;
-    background: color-mix(in srgb, var(--p-surface-0) 88%, transparent);
+    background: var(--p-surface-0);
     backdrop-filter: saturate(1.6) blur(16px);
     -webkit-backdrop-filter: saturate(1.6) blur(16px);
     border: 1px solid color-mix(in srgb, var(--p-surface-200) 80%, transparent);
     box-shadow: 0 10px 30px -10px rgb(30 20 60 / 0.25);
 }
-:global(.app-dark) .tabbar {
-    background: color-mix(in srgb, #1a1626 88%, transparent);
-    border-color: color-mix(in srgb, var(--p-surface-700) 70%, transparent);
+.app-dark .tabbar {
+    background: var(--p-surface-900);
+    border-color: var(--p-surface-700);
+    box-shadow: 0 10px 30px -8px rgb(0 0 0 / 0.7);
+}
+.app-dark .tab {
+    color: #a39cb8;
+}
+.app-dark .tab-active {
+    color: #c4b5fd;
+}
+.fab.p-button {
+    background: #7c3aed;
+    border-color: #7c3aed;
+    color: #fff;
+    box-shadow: 0 8px 20px -6px rgb(124 58 237 / 0.6);
+}
+.fab.p-button :deep(.p-button-icon) {
+    transition: transform 0.25s;
+}
+.fab.p-button:hover :deep(.p-button-icon) {
+    transform: rotate(90deg);
+}
+.fab.p-button:not(:disabled):hover {
+    background: #6d28d9;
+    border-color: #6d28d9;
+    color: #fff;
+}
+.app-dark .fab.p-button {
+    box-shadow: 0 8px 22px -6px rgb(0 0 0 / 0.8);
 }
 .tab {
     display: flex;
@@ -354,6 +381,38 @@ const initials = computed(() =>
 .tab-active {
     color: var(--p-primary-color);
     font-weight: 700;
+}
+.tab i {
+    transition: transform 0.15s;
+}
+.slide-up {
+    animation: slide-up 0.5s cubic-bezier(0.2, 1, 0.3, 1) both;
+}
+@keyframes slide-up {
+    from {
+        transform: translateY(120%);
+    }
+}
+.tab {
+    position: relative;
+}
+.tab::after {
+    content: '';
+    position: absolute;
+    bottom: 0.2rem;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    border-radius: 999px;
+    background: currentColor;
+    transform: translateX(-50%) scale(0);
+    transition: transform 0.2s;
+}
+.tab-active::after {
+    transform: translateX(-50%) scale(1);
+}
+.tab:active i {
+    transform: scale(0.85);
 }
 .tab-active i {
     transform: translateY(-1px);

@@ -1,4 +1,5 @@
 <script setup>
+import Spot from '@/components/art/Spot.vue';
 import AccountFormDialog from '@/components/AccountFormDialog.vue';
 import { useCatalog } from '@/service/catalog';
 import { accountType, money } from '@/utils/format';
@@ -34,7 +35,7 @@ function open(account) {
         <Card :pt="{ body: { class: 'p-0!' } }" class="overflow-hidden">
             <template #content>
                 <DataTable :value="catalog.accounts" dataKey="id" rowHover class="cursor-pointer" :rowClass="(a) => (a.archived ? 'opacity-50' : '')" @row-click="router.push({ path: '/movimientos', query: { cuenta: $event.data.id } })">
-                    <template #empty><div class="text-center text-muted-color py-6">Todavía no cargaste cuentas.</div></template>
+                    <template #empty><div class="text-center text-muted-color py-6 flex flex-col items-center gap-2"><Spot name="wallet" />Todavía no cargaste cuentas.</div></template>
                     <Column header="Cuenta">
                         <template #body="{ data }">
                             <div class="flex items-center gap-3">

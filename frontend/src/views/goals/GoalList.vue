@@ -1,4 +1,5 @@
 <script setup>
+import Spot from '@/components/art/Spot.vue';
 import ColorPicker from '@/components/ColorPicker.vue';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
@@ -106,14 +107,14 @@ const expanded = ref(null);
         <Card v-else-if="!goals.length">
             <template #content>
                 <div class="text-center py-6 flex flex-col items-center gap-3">
-                    <i class="pi pi-flag text-4xl text-muted-color" />
+                    <Spot name="flag" />
                     <div class="font-semibold">Todavía no tenés metas</div>
                     <p class="text-muted-color m-0 max-w-md">Poné cuánto querés juntar y para cuándo, y te decimos cuánto separar por mes. Podés ir sumando aportes o atarla a una cuenta (por ejemplo, una caja de ahorro en dólares).</p>
                 </div>
             </template>
         </Card>
 
-        <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4 stagger">
             <Card v-for="g in visibleGoals" :key="g.id" class="overflow-hidden">
                 <template #content>
                     <div class="flex flex-col gap-3">

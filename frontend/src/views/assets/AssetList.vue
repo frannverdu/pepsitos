@@ -1,4 +1,5 @@
 <script setup>
+import Spot from '@/components/art/Spot.vue';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
 import { useDarkMode } from '@/layout/useDarkMode';
@@ -49,7 +50,7 @@ const donut = computed(() => {
             colors: rows.map((r) => assetType(r.type).color),
             legend: { position: 'bottom', labels: { colors: dark.value ? '#d4d4d8' : '#475569' } },
             dataLabels: { enabled: false },
-            stroke: { width: 2, colors: [dark.value ? '#18181b' : '#ffffff'] },
+            stroke: { width: 2, colors: [dark.value ? '#1a1626' : '#ffffff'] },
             tooltip: { y: { formatter: (v) => money(v, base.value) } }
         }
     };
@@ -152,7 +153,7 @@ async function removeValuation(v) {
         <Card v-else-if="!assets.length">
             <template #content>
                 <div class="text-center py-6 flex flex-col items-center gap-3">
-                    <i class="pi pi-building text-4xl text-muted-color" />
+                    <Spot name="building" />
                     <div class="font-semibold">Todavía no cargaste nada</div>
                     <p class="text-muted-color m-0 max-w-md">FCI, cripto, acciones y CEDEARs, bonos, plazos fijos, tu casa, el auto... Para lo que cotiza, cargá la cantidad y el precio; para el resto, el valor estimado.</p>
                 </div>
@@ -164,7 +165,7 @@ async function removeValuation(v) {
                 Falta la cotización de {{ overview.missingRates.join(', ') }}: esos valores no se suman.
                 <router-link to="/ajustes?tab=rates" class="font-semibold">Cargar cotización</router-link>
             </Message>
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 stagger">
                 <Card>
                     <template #content>
                         <div class="text-muted-color text-sm">Total</div>

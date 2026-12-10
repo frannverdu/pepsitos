@@ -49,7 +49,7 @@ async function submit() {
                 <Password inputId="password" v-model="password" :feedback="false" toggleMask fluid autocomplete="current-password" required size="large" />
             </div>
             <Message v-if="error" severity="error" size="small">{{ error }}</Message>
-            <Button type="submit" label="Entrar" icon="pi pi-arrow-right" iconPos="right" size="large" class="btn-brand mt-2" :loading="loading" />
+            <Button type="submit" label="Entrar" icon="pi pi-arrow-right" iconPos="right" size="large" class="mt-2" :loading="loading" />
         </form>
         <p v-if="canRegister" class="text-center text-muted-color mt-6 mb-0">
             ¿No tenés cuenta? <router-link :to="{ name: 'register', query: route.query }" class="font-bold text-primary no-underline">Creá una</router-link>

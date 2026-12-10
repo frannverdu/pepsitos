@@ -1,4 +1,5 @@
 <script setup>
+import Spot from '@/components/art/Spot.vue';
 import CategorySelect from '@/components/CategorySelect.vue';
 import DescriptionInput from '@/components/DescriptionInput.vue';
 import { apiService } from '@/service/api';
@@ -175,7 +176,8 @@ function another() {
 
             <!-- Listo: resumen de lo cargado -->
             <div v-else-if="saved" class="flex flex-col items-center text-center gap-3 pt-10">
-                <span class="flex items-center justify-center w-16 h-16 rounded-full bg-green-500 text-white"><i class="pi pi-check text-2xl" /></span>
+                <Spot name="check" class="pop" />
+                <div class="font-semibold text-lg -mb-2">¡Listo, cargado!</div>
                 <div class="text-2xl font-semibold amount">{{ money(saved.amount, saved.currency) }}</div>
                 <div class="text-muted-color">
                     {{ [saved.description, saved.category, saved.source, saved.installments > 1 ? `${saved.installments} cuotas` : null].filter(Boolean).join(' · ') }}
@@ -187,7 +189,7 @@ function another() {
             </div>
 
             <form v-else class="flex flex-col gap-5" @submit.prevent="save">
-                <div ref="amountWrap" class="flex flex-col items-center gap-1">
+                <div ref="amountWrap" class="amount-box flex flex-col items-center gap-1">
                     <label for="q-amount" class="text-sm text-muted-color">{{ kind === 'income' ? 'Cuánto entró' : 'Cuánto gastaste' }} ({{ currency }})</label>
                     <InputNumber
                         v-model="form.amount"
@@ -199,7 +201,7 @@ function another() {
                         :min="0"
                         placeholder="0"
                         fluid
-                        :inputClass="'text-4xl! font-semibold text-center amount py-3!'"
+                        :inputClass="'amount-input amount'"
                     />
                 </div>
 
@@ -260,7 +262,7 @@ function another() {
 
                 <div class="fixed bottom-0 inset-x-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-surface-0/95 dark:bg-surface-900/95 backdrop-blur border-t border-surface">
                     <div class="max-w-md mx-auto">
-                        <Button type="submit" :label="kind === 'income' ? 'Guardar ingreso' : 'Guardar gasto'" icon="pi pi-check" size="large" fluid class="btn-brand" :loading="saving" />
+                        <Button type="submit" :label="kind === 'income' ? 'Guardar ingreso' : 'Guardar gasto'" icon="pi pi-check" size="large" fluid  :loading="saving" />
                     </div>
                 </div>
             </form>
@@ -281,6 +283,34 @@ function another() {
     font-size: 0.9rem;
     cursor: pointer;
     white-space: nowrap;
+}
+.chip:active {
+    transform: scale(0.96);
+}
+.amount-box {
+    background: var(--p-content-background);
+    border: 1px solid var(--p-content-border-color);
+    border-radius: 1.25rem;
+    padding: 0.9rem 1rem 0.6rem;
+}
+.amount-box :deep(.amount-input) {
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+    text-align: center;
+    font-size: 2.6rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    padding: 0.2rem 0;
+}
+.pop {
+    animation: pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes pop {
+    from {
+        transform: scale(0.6);
+        opacity: 0;
+    }
 }
 .chip-on {
     background: var(--p-primary-color);

@@ -1,4 +1,5 @@
 <script setup>
+import Spot from '@/components/art/Spot.vue';
 import MonthPicker from '@/components/MonthPicker.vue';
 import TransactionFormDialog from '@/components/TransactionFormDialog.vue';
 import CategorySelect from '@/components/CategorySelect.vue';
@@ -116,7 +117,7 @@ function open(t) {
         <Card class="overflow-hidden md:hidden" :pt="{ body: { class: 'p-0!' } }">
             <template #content>
                 <div v-if="loading && !rows.length" class="flex flex-col gap-3 p-4"><Skeleton v-for="i in 5" :key="i" height="3rem" /></div>
-                <div v-else-if="!rows.length" class="text-center text-muted-color py-6">No hay movimientos con estos filtros.</div>
+                <div v-else-if="!rows.length" class="text-center text-muted-color py-6 flex flex-col items-center gap-2"><Spot name="list" />No hay movimientos con estos filtros.</div>
                 <TxCardList v-else :rows="rows" :accountId="accountId" class="pb-2" @open="open" />
             </template>
         </Card>
@@ -124,7 +125,7 @@ function open(t) {
         <Card class="overflow-hidden hidden md:block" :pt="{ body: { class: 'p-0!' } }">
             <template #content>
                 <DataTable :value="rows" :loading="loading" dataKey="id" rowHover paginator :rows="50" :alwaysShowPaginator="false" class="cursor-pointer" @row-click="open($event.data)">
-                    <template #empty><div class="text-center text-muted-color py-6">No hay movimientos con estos filtros.</div></template>
+                    <template #empty><div class="text-center text-muted-color py-6 flex flex-col items-center gap-2"><Spot name="list" />No hay movimientos con estos filtros.</div></template>
                     <Column field="date" header="Fecha" headerClass="w-24">
                         <template #body="{ data }"><span class="whitespace-nowrap">{{ shortDate(data.date) }}</span></template>
                     </Column>

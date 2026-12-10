@@ -1,5 +1,7 @@
 <script setup>
+import Spot from '@/components/art/Spot.vue';
 import CardFormDialog from '@/components/CardFormDialog.vue';
+import CreditCardFace from '@/components/CreditCardFace.vue';
 import StatementTotals from '@/components/StatementTotals.vue';
 import { useCatalog } from '@/service/catalog';
 import { money } from '@/utils/format';
@@ -19,29 +21,50 @@ const usage = (c) => (c.creditLimit ? Math.min(100, Math.max(0, Math.round((c.us
         <div class="flex justify-end">
             <Button label="Agregar tarjeta" icon="pi pi-plus" @click="dialog = true" />
         </div>
-        <Message v-if="!catalog.cards.length" severity="secondary">Todavía no cargaste tarjetas.</Message>
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            <Card v-for="c in catalog.cards" :key="c.id" class="cursor-pointer hover:shadow-lg transition-shadow" :class="{ 'opacity-60': c.archived }" @click="router.push(`/tarjetas/${c.id}`)">
-                <template #title>
-                    <div class="flex items-center gap-2">
-                        <i class="pi pi-credit-card text-xl" :style="{ color: c.color }" />
-                        {{ c.name }}
-                        <Tag v-if="c.archived" value="Archivada" severity="secondary" />
-                    </div>
-                </template>
-                <template #subtitle>Cierra el {{ c.closingDay }} · vence el {{ c.dueDay }}</template>
-                <template #content>
-                    <div class="flex justify-between items-end gap-2">
-                        <span class="text-muted-color">Resumen actual</span>
-                        <StatementTotals :totals="c.currentStatement.totals" />
-                    </div>
-                    <div v-if="c.creditLimit" class="flex flex-col gap-2 mt-4">
-                        <ProgressBar :value="usage(c)" :showValue="false" style="height: 0.5rem" :pt="{ value: { style: { background: usage(c) > 85 ? 'var(--p-red-500)' : c.color } } }" />
-                        <small class="text-muted-color">Disponible {{ money(c.available, c.currency) }} de {{ money(c.creditLimit, c.currency) }}</small>
-                    </div>
-                </template>
-            </Card>
+        <Card v-if="!catalog.cards.length">
+            <template #content>
+                <div class="text-center py-6 flex flex-col items-center gap-3">
+                    <Spot name="credit-card" />
+                    <div class="font-semibold">Todavía no cargaste tarjetas</div>
+                    <p class="text-muted-color m-0 max-w-md">Cargá cada tarjeta con su día de cierre y vencimiento: armamos los resúmenes solos y las compras en cuotas caen en el mes que corresponde.</p>
+                </div>
+            </template>
+        </Card>
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6 stagger">
+            <button
+                v-for="c in catalog.cards"
+                :key="c.id"
+                type="button"
+                class="card-item text-left"
+                :class="{ 'opacity-60': c.archived }"
+                @click="router.push(`/tarjetas/${c.id}`)"
+            >
+                <CreditCardFace :card="c">
+                    <template #badge><Tag v-if="c.archived" value="Archivada" severity="secondary" /></template>
+                    <span class="block text-xs" style="opacity: 0.85">Resumen actual</span>
+                    <StatementTotals :totals="c.currentStatement.totals" class="text-lg" />
+                </CreditCardFace>
+                <div v-if="c.creditLimit" class="flex flex-col gap-1.5 px-1 pt-3">
+                    <ProgressBar :value="usage(c)" :showValue="false" style="height: 0.45rem" :pt="{ value: { style: { background: usage(c) > 85 ? 'var(--p-red-500)' : c.color } } }" />
+                    <small class="text-muted-color">Disponible <b class="text-color">{{ money(c.available, c.currency) }}</b> de {{ money(c.creditLimit, c.currency) }}</small>
+                </div>
+            </button>
         </div>
         <CardFormDialog v-model:visible="dialog" />
     </div>
 </template>
+
+<style scoped>
+.card-item {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    transition: transform 0.15s;
+}
+.card-item:hover {
+    transform: translateY(-2px);
+}
+</style>
