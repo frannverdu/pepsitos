@@ -1,11 +1,15 @@
 const { Router } = require('express');
 const authUser = require('../middleware/authUser');
 const validate = require('../middleware/validate');
-const { loginSchema, updateMeSchema, changePasswordSchema } = require('../validations/authValidation');
+const rateLimit = require('../middleware/rateLimit');
+const { registerSchema, loginSchema, updateMeSchema, changePasswordSchema } = require('../validations/authValidation');
 const c = require('../controllers/authController');
 
 const router = Router();
-router.post('/login', validate(loginSchema), c.login);
+// Límite de intentos por IP para frenar a quien pruebe contraseñas o cree cuentas en masa.
+router.get('/config', c.config);
+router.post('/login', rateLimit({ max: 20, windowMs: 15 * 60 * 1000 }), validate(loginSchema), c.login);
+router.post('/register', rateLimit({ max: 5, windowMs: 60 * 60 * 1000 }), validate(registerSchema), c.register);
 router.get('/me', authUser, c.me);
 router.patch('/me', authUser, validate(updateMeSchema), c.updateMe);
 

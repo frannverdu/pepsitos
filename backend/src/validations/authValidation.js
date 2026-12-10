@@ -5,6 +5,14 @@ const loginSchema = Joi.object({
   password: Joi.string().required().label('La contraseña'),
 });
 
+const registerSchema = Joi.object({
+  name: Joi.string().trim().max(100).required().label('El nombre'),
+  email: Joi.string().email({ tlds: false }).max(191).required().label('El email'),
+  password: Joi.string().min(6).max(100).required().label('La contraseña'),
+  code: Joi.string().max(100).allow('').label('El código'),
+  baseCurrency: currency().label('La moneda principal'),
+});
+
 const updateMeSchema = Joi.object({
   name: Joi.string().max(100).label('El nombre'),
   baseCurrency: currency().label('La moneda principal'),
@@ -15,4 +23,4 @@ const changePasswordSchema = Joi.object({
   password: Joi.string().min(6).max(100).required().label('La contraseña nueva'),
 });
 
-module.exports = { loginSchema, updateMeSchema, changePasswordSchema };
+module.exports = { registerSchema, loginSchema, updateMeSchema, changePasswordSchema };

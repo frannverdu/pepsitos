@@ -8,11 +8,14 @@ const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
 
+// Detrás del proxy de Railway (o cualquier otro): la IP real viene en X-Forwarded-For.
+app.set('trust proxy', 1);
 app.use(cors());
 // El importador recibe PDF y fotos en base64: necesita un cuerpo más grande.
 app.use('/api/import', express.json({ limit: '25mb' }));
 app.use(express.json({ limit: '1mb' }));
 
+app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/accounts', require('./routes/accountRoutes'));
 app.use('/api/cards', require('./routes/cardRoutes'));

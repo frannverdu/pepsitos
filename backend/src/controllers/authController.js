@@ -5,6 +5,15 @@ async function login(req, res) {
   res.json(await authService.login(prisma, req.valid.email, req.valid.password));
 }
 
+async function register(req, res) {
+  res.status(201).json(await authService.register(prisma, req.valid));
+}
+
+// Lo que la pantalla de inicio necesita saber antes de entrar.
+function config(req, res) {
+  res.json({ registration: authService.registrationMode() });
+}
+
 async function me(req, res) {
   res.json(authService.publicUser(req.user));
 }
@@ -18,4 +27,4 @@ async function changePassword(req, res) {
   res.status(204).send();
 }
 
-module.exports = { login, me, updateMe, changePassword };
+module.exports = { register, config, login, me, updateMe, changePassword };

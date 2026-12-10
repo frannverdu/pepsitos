@@ -17,7 +17,7 @@ async function request(endpoint, options = {}) {
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-        if (response.status === 401 && !endpoint.includes('/auth/login')) {
+        if (response.status === 401 && !endpoint.startsWith('/auth/login') && !endpoint.startsWith('/auth/register')) {
             useAuthStore().logout();
             window.location.href = '/auth/login';
         }
@@ -34,6 +34,8 @@ const qs = (params = {}) => {
 export const apiService = {
     // Auth
     login: (email, password) => request('/auth/login', { method: 'POST', body: { email, password } }),
+    register: (data) => request('/auth/register', { method: 'POST', body: data }),
+    getAuthConfig: () => request('/auth/config'),
     getMe: () => request('/auth/me'),
     updateMe: (data) => request('/auth/me', { method: 'PATCH', body: data }),
     changePassword: (current, password) => request('/auth/me/password', { method: 'POST', body: { current, password } }),

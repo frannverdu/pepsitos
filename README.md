@@ -50,7 +50,9 @@ npm test          # tests del backend
 
 `prisma/ensure-users.js` crea (o actualiza) el usuario de `ADMIN_EMAIL` / `ADMIN_PASSWORD` con las categorías iniciales. Corre solo en cada `npm start`.
 
-El usuario de `ADMIN_EMAIL` es administrador: desde **Ajustes → Usuarios** crea los demás.
+El usuario de `ADMIN_EMAIL` es administrador: desde **Ajustes → Usuarios** crea los demás y les puede cambiar la contraseña.
+
+Cualquiera puede crear su cuenta desde la pantalla de inicio (**Creá una**). Con `REGISTRATION=code` hace falta el código de invitación de `REGISTRATION_CODE`, y con `REGISTRATION=closed` solo el administrador crea usuarios. Cada cuenta arranca con las categorías iniciales y ve solo sus datos.
 
 ### Opcionales
 
@@ -70,3 +72,19 @@ docker run -p 3000:3000 -e DATABASE_URL=mysql://... -e JWT_SECRET=... \
 ```
 
 Para instalarla en el celular se tiene que servir por HTTPS.
+
+### Railway
+
+`railway.json` le dice a Railway que use el `Dockerfile` y que revise `/api/health`.
+
+1. Nuevo proyecto → **Deploy from GitHub repo** → este repositorio.
+2. En el mismo proyecto: **+ New → Database → MySQL**.
+3. Variables del servicio de la app:
+   - `DATABASE_URL` = `${{MySQL.MYSQL_URL}}`
+   - `JWT_SECRET` = un texto largo y aleatorio (`openssl rand -hex 32`)
+   - `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD`
+   - `VITE_PRIMEUI_LICENSE` (se usa al compilar)
+   - Opcionales: `REGISTRATION`, `REGISTRATION_CODE`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `ANTHROPIC_API_KEY`
+4. **Settings → Networking → Generate Domain** para tener la dirección con HTTPS.
+
+Cada push a `main` vuelve a desplegar.

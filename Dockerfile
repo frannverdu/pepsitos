@@ -14,7 +14,8 @@ ENV NODE_ENV=production TZ=America/Argentina/Buenos_Aires PORT=3000
 WORKDIR /app/backend
 COPY backend/package*.json ./
 COPY backend/prisma ./prisma
-RUN npm ci
+# prisma está en dependencies: `npm start` corre las migraciones al arrancar.
+RUN npm ci --omit=dev && npx prisma generate
 COPY backend/src ./src
 COPY --from=web /app/frontend/dist /app/frontend/dist
 EXPOSE 3000

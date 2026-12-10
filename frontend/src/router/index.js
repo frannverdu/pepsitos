@@ -28,6 +28,7 @@ const router = createRouter({
         // Carga rápida (la abre el acceso directo del celular): pantalla completa, sin menú.
         { path: '/rapido', name: 'quick', meta: { requiresAuth: true }, component: () => import('@/views/quick/QuickAddView.vue') },
         { path: '/auth/login', name: 'login', component: () => import('@/views/auth/LoginView.vue') },
+        { path: '/auth/registro', name: 'register', component: () => import('@/views/auth/RegisterView.vue') },
         { path: '/:pathMatch(.*)*', redirect: '/' }
     ]
 });
@@ -36,7 +37,7 @@ router.beforeEach((to) => {
     const { isAuthenticated } = useAuthStore();
     // Después de entrar se vuelve a donde se quería ir (por ejemplo, la carga rápida).
     if (to.matched.some((r) => r.meta.requiresAuth) && !isAuthenticated.value) return { name: 'login', query: to.fullPath !== '/' ? { volver: to.fullPath } : {} };
-    if (to.name === 'login' && isAuthenticated.value) return { name: 'dashboard' };
+    if (['login', 'register'].includes(to.name) && isAuthenticated.value) return { name: 'dashboard' };
 });
 
 export default router;

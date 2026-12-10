@@ -1,7 +1,7 @@
 <script setup>
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 const route = useRoute();
@@ -11,6 +11,13 @@ const email = ref('');
 const password = ref('');
 const error = ref(null);
 const loading = ref(false);
+
+// Si el registro está abierto (o con código) se muestra el link para crear una cuenta.
+const canRegister = ref(false);
+onMounted(async () => {
+    const config = await apiService.getAuthConfig().catch(() => null);
+    canRegister.value = Boolean(config && config.registration !== 'closed');
+});
 
 async function submit() {
     error.value = null;
@@ -51,6 +58,9 @@ async function submit() {
                     <Message v-if="error" severity="error" size="small">{{ error }}</Message>
                     <Button type="submit" label="Entrar" :loading="loading" />
                 </form>
+                <p v-if="canRegister" class="text-center text-sm text-muted-color mt-5 mb-0">
+                    ¿No tenés cuenta? <router-link :to="{ name: 'register', query: route.query }" class="font-semibold">Creá una</router-link>
+                </p>
             </template>
         </Card>
     </div>
