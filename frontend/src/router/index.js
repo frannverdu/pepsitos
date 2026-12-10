@@ -1,0 +1,33 @@
+import AppLayout from '@/layout/AppLayout.vue';
+import { useAuthStore } from '@/service/authStore';
+import { createRouter, createWebHistory } from 'vue-router';
+
+const router = createRouter({
+    history: createWebHistory(),
+    routes: [
+        {
+            path: '/',
+            component: AppLayout,
+            meta: { requiresAuth: true },
+            children: [
+                { path: '', name: 'dashboard', meta: { title: 'Resumen' }, component: () => import('@/views/dashboard/DashboardView.vue') },
+                { path: '/movimientos', name: 'transactions', meta: { title: 'Movimientos' }, component: () => import('@/views/transactions/TransactionList.vue') },
+                { path: '/tarjetas', name: 'cards', meta: { title: 'Tarjetas' }, component: () => import('@/views/cards/CardList.vue') },
+                { path: '/tarjetas/:id', name: 'card', meta: { title: 'Tarjeta' }, component: () => import('@/views/cards/CardDetail.vue') },
+                { path: '/tarjetas/:id/:month', name: 'statement', meta: { title: 'Resumen de tarjeta' }, component: () => import('@/views/cards/StatementDetail.vue') },
+                { path: '/cuentas', name: 'accounts', meta: { title: 'Cuentas' }, component: () => import('@/views/accounts/AccountList.vue') },
+                { path: '/ajustes', name: 'settings', meta: { title: 'Ajustes' }, component: () => import('@/views/settings/SettingsView.vue') }
+            ]
+        },
+        { path: '/auth/login', name: 'login', component: () => import('@/views/auth/LoginView.vue') },
+        { path: '/:pathMatch(.*)*', redirect: '/' }
+    ]
+});
+
+router.beforeEach((to) => {
+    const { isAuthenticated } = useAuthStore();
+    if (to.matched.some((r) => r.meta.requiresAuth) && !isAuthenticated.value) return { name: 'login' };
+    if (to.name === 'login' && isAuthenticated.value) return { name: 'dashboard' };
+});
+
+export default router;

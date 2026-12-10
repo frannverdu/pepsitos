@@ -1,0 +1,49 @@
+const { Joi, date, month, currency, money, id } = require('./joi');
+
+const KINDS = ['expense', 'income', 'transfer', 'card_payment'];
+
+const createTransactionSchema = Joi.object({
+  kind: Joi.string().valid(...KINDS).required().label('El tipo'),
+  date: date().label('La fecha'),
+  description: Joi.string().max(191).allow('').label('La descripción'),
+  amount: money().positive().required().label('El monto'),
+  note: Joi.string().max(2000).allow('', null).label('La nota'),
+  categoryId: id().allow(null, '').label('La categoría'),
+  accountId: id().label('La cuenta'),
+  cardId: id().label('La tarjeta'),
+  // Compras con tarjeta
+  currency: currency().label('La moneda'),
+  installments: Joi.number().integer().min(1).max(60).label('Las cuotas'),
+  statementMonth: month().label('El resumen'),
+  // Transferencias y pagos de tarjeta
+  toAccountId: id().label('La cuenta de destino'),
+  toAmount: money().positive().label('El monto acreditado'),
+  toCurrency: currency().label('La moneda del resumen'),
+});
+
+const updateTransactionSchema = Joi.object({
+  date: date().label('La fecha'),
+  description: Joi.string().max(191).allow('').label('La descripción'),
+  amount: money().positive().label('El monto'),
+  toAmount: money().positive().label('El monto acreditado'),
+  note: Joi.string().max(2000).allow('', null).label('La nota'),
+  categoryId: id().allow(null, '').label('La categoría'),
+  statementMonth: month().label('El resumen'),
+}).min(1);
+
+const listTransactionsQuerySchema = Joi.object({
+  month: month().label('El mes'),
+  from: date().label('Desde'),
+  to: date().label('Hasta'),
+  accountId: id(),
+  cardId: id(),
+  categoryId: id(),
+  kind: Joi.string().valid(...KINDS),
+  q: Joi.string().max(100).allow(''),
+});
+
+const scopeQuerySchema = Joi.object({
+  scope: Joi.string().valid('one', 'group').default('one'),
+});
+
+module.exports = { createTransactionSchema, updateTransactionSchema, listTransactionsQuerySchema, scopeQuerySchema, KINDS };

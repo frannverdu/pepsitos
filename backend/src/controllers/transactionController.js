@@ -1,0 +1,20 @@
+const prisma = require('../utils/prisma');
+const service = require('../services/transactionService');
+const { scopeQuerySchema } = require('../validations/transactionValidation');
+
+const scope = (req) => scopeQuerySchema.validate({ scope: req.query.scope }).value?.scope ?? 'one';
+
+module.exports = {
+  list: async (req, res) => res.json(await service.list(prisma, req.user.id, req.valid)),
+  create: async (req, res) => res.status(201).json(await service.create(prisma, req.user.id, req.valid)),
+  update: async (req, res) => res.json(await service.update(prisma, req.user.id, req.params.id, req.valid, scope(req))),
+  remove: async (req, res) => {
+    await service.remove(prisma, req.user.id, req.params.id, scope(req));
+    res.status(204).send();
+  },
+  exportCsv: async (req, res) => {
+    const csv = await service.exportCsv(prisma, req.user.id);
+    res.set('Content-Disposition', `attachment; filename="finanzas-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.type('text/csv').send(`﻿${csv}`);
+  },
+};

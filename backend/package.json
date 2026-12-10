@@ -1,14 +1,27 @@
 {
   "name": "finanzas-backend",
+  "version": "1.0.0",
   "private": true,
-  "type": "module",
+  "type": "commonjs",
   "scripts": {
-    "dev": "node --watch --no-warnings=ExperimentalWarning src/server.js",
-    "start": "node --no-warnings=ExperimentalWarning src/server.js",
-    "test": "node --no-warnings=ExperimentalWarning --test 'test/*.test.js'"
+    "dev": "nodemon src/index.js",
+    "start": "prisma migrate deploy && node prisma/ensure-users.js && node src/index.js",
+    "test": "jest --runInBand",
+    "migrate": "prisma migrate dev"
   },
-  "engines": { "node": ">=22.13" },
   "dependencies": {
-    "express": "^5.1.0"
+    "@prisma/client": "6.19.3",
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "joi": "^18.2.5",
+    "jsonwebtoken": "^9.0.3"
+  },
+  "devDependencies": {
+    "jest": "^30.5.0",
+    "nodemon": "^3.1.14",
+    "prisma": "6.19.3",
+    "supertest": "^7.2.2"
   }
 }

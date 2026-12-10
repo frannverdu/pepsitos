@@ -1,0 +1,217 @@
+const AppError = require('../utils/AppError');
+const { toCents, fromCents } = require('../utils/money');
+const {
+  addMonths, fromDate, nextDay, statementDates, statementMonthFor, toDate, today,
+} = require('../utils/dates');
+const serialize = require('../utils/serialize');
+
+async function getOwned(prisma, userId, id) {
+  const c = await prisma.card.findFirst({ where: { id, userId } });
+  if (!c) throw new AppError('Tarjeta no encontrada', 404);
+  return c;
+}
+
+// Fechas reales cargadas para los resúmenes de una tarjeta: mes -> { closingDate, dueDate }.
+async function overridesFor(prisma, cardId) {
+  const rows = await prisma.statementOverride.findMany({ where: { cardId } });
+  return Object.fromEntries(rows.map((r) => [r.month, { closingDate: fromDate(r.closingDate), dueDate: fromDate(r.dueDate) }]));
+}
+
+// Totales de todos los resúmenes de una tarjeta, en centavos:
+// mes -> moneda -> { charged, refunded, paid }.
+async function totalsByMonth(prisma, cardId) {
+  const map = {};
+  const slot = (m, cur) => {
+    map[m] ??= {};
+    return (map[m][cur] ??= { charged: 0, refunded: 0, paid: 0 });
+  };
+  const charges = await prisma.transaction.groupBy({
+    by: ['statementMonth', 'kind', 'currency'],
+    where: { cardId, kind: { in: ['expense', 'income'] } },
+    _sum: { amount: true },
+  });
+  for (const r of charges) {
+    slot(r.statementMonth, r.currency)[r.kind === 'expense' ? 'charged' : 'refunded'] += toCents(r._sum.amount);
+  }
+  const payments = await prisma.transaction.groupBy({
+    by: ['statementMonth', 'toCurrency'],
+    where: { cardId, kind: 'card_payment' },
+    _sum: { toAmount: true },
+  });
+  for (const r of payments) slot(r.statementMonth, r.toCurrency).paid += toCents(r._sum.toAmount);
+  return map;
+}
+
+// Totales de un resumen listos para la API (en unidades, no centavos).
+function formatTotals(monthTotals = {}) {
+  return Object.fromEntries(Object.entries(monthTotals).map(([cur, t]) => [cur, {
+    charged: fromCents(t.charged),
+    refunded: fromCents(t.refunded),
+    paid: fromCents(t.paid),
+    balance: fromCents(t.charged - t.refunded - t.paid),
+  }]));
+}
+
+function statementInfo(card, ym, overrides, totals, now = today()) {
+  const dates = statementDates(card, ym, overrides[ym]);
+  const prevClosing = statementDates(card, addMonths(ym, -1), overrides[addMonths(ym, -1)]).closingDate;
+  const t = formatTotals(totals[ym]);
+  const owed = Object.values(t).some((x) => x.balance > 0);
+  let status;
+  if (now <= prevClosing) status = 'future';
+  else if (now <= dates.closingDate) status = 'open';
+  else if (!owed) status = 'paid';
+  else if (now > dates.dueDate) status = 'overdue';
+  else status = 'closed';
+  return { ...dates, totals: t, status, overridden: Boolean(overrides[ym]) };
+}
+
+// Tarjeta con lo usado del límite, el resumen abierto y el último cerrado.
+async function withUsage(prisma, card) {
+  const [overrides, totals] = await Promise.all([overridesFor(prisma, card.id), totalsByMonth(prisma, card.id)]);
+  let used = 0;
+  for (const m of Object.values(totals)) {
+    const t = m[card.currency];
+    if (t) used += t.charged - t.refunded - t.paid;
+  }
+  const current = statementMonthFor(serialize.card(card), today(), overrides);
+  return {
+    ...serialize.card(card),
+    used: fromCents(used),
+    available: fromCents(toCents(card.creditLimit) - used),
+    currentStatement: statementInfo(card, current, overrides, totals),
+    lastStatement: statementInfo(card, addMonths(current, -1), overrides, totals),
+  };
+}
+
+async function list(prisma, userId) {
+  const cards = await prisma.card.findMany({ where: { userId }, orderBy: [{ archived: 'asc' }, { name: 'asc' }] });
+  return Promise.all(cards.map((c) => withUsage(prisma, c)));
+}
+
+async function get(prisma, userId, id) {
+  return withUsage(prisma, await getOwned(prisma, userId, id));
+}
+
+async function checkPayAccount(prisma, userId, payAccountId) {
+  if (!payAccountId) return;
+  const a = await prisma.account.findFirst({ where: { id: payAccountId, userId } });
+  if (!a) throw new AppError('Cuenta de pago no encontrada', 404);
+}
+
+async function create(prisma, userId, data) {
+  await checkPayAccount(prisma, userId, data.payAccountId);
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  const c = await prisma.card.create({
+    data: { ...data, currency: data.currency ?? user.baseCurrency, color: data.color || null, userId },
+  });
+  return get(prisma, userId, c.id);
+}
+
+// Recalcula a qué resumen va cada compra de la tarjeta, desde una fecha.
+// Las cuotas se ubican a partir de la fecha de la primera.
+async function reassignStatements(db, card, fromDateStr) {
+  const overrides = await overridesFor(db, card.id);
+  const rows = await db.transaction.findMany({
+    where: { cardId: card.id, kind: { in: ['expense', 'income'] }, date: { gte: toDate(fromDateStr) } },
+    select: { id: true, date: true, installmentGroup: true },
+  });
+  const groups = [...new Set(rows.map((r) => r.installmentGroup).filter(Boolean))];
+  const singles = rows.filter((r) => !r.installmentGroup);
+
+  for (const r of singles) {
+    await db.transaction.update({
+      where: { id: r.id },
+      data: { statementMonth: statementMonthFor(card, fromDate(r.date), overrides) },
+    });
+  }
+  for (const g of groups) {
+    const parts = await db.transaction.findMany({ where: { installmentGroup: g }, orderBy: { installmentNumber: 'asc' } });
+    const first = statementMonthFor(card, fromDate(parts[0].date), overrides);
+    for (const p of parts) {
+      await db.transaction.update({ where: { id: p.id }, data: { statementMonth: addMonths(first, p.installmentNumber - 1) } });
+    }
+  }
+}
+
+async function update(prisma, userId, id, data) {
+  const before = await getOwned(prisma, userId, id);
+  if (data.payAccountId !== undefined) await checkPayAccount(prisma, userId, data.payAccountId);
+  if (data.color === '') data.color = null;
+  await prisma.$transaction(async (db) => {
+    const card = await db.card.update({ where: { id }, data });
+    if (card.closingDay !== before.closingDay) {
+      // Solo se mueven las compras posteriores al último resumen cerrado.
+      const overrides = await overridesFor(db, id);
+      const open = statementMonthFor(before, today(), overrides);
+      const lastClosing = statementDates(before, addMonths(open, -1), overrides[addMonths(open, -1)]).closingDate;
+      await reassignStatements(db, card, nextDay(lastClosing));
+    }
+  });
+  return get(prisma, userId, id);
+}
+
+async function remove(prisma, userId, id) {
+  await getOwned(prisma, userId, id);
+  await prisma.card.delete({ where: { id } });
+}
+
+// Todos los resúmenes de la tarjeta, del más nuevo al más viejo.
+async function listStatements(prisma, userId, id) {
+  const card = await getOwned(prisma, userId, id);
+  const [overrides, totals] = await Promise.all([overridesFor(prisma, id), totalsByMonth(prisma, id)]);
+  const current = statementMonthFor(card, today(), overrides);
+  const months = Object.keys(totals).filter(Boolean);
+  let lo = months.reduce((a, b) => (b < a ? b : a), current);
+  const hi = months.reduce((a, b) => (b > a ? b : a), current);
+  const out = [];
+  for (let m = hi; m >= lo; m = addMonths(m, -1)) out.push(statementInfo(card, m, overrides, totals));
+  return out;
+}
+
+async function getStatement(prisma, userId, id, month) {
+  const card = await getOwned(prisma, userId, id);
+  const [overrides, totals, items, payments] = await Promise.all([
+    overridesFor(prisma, id),
+    totalsByMonth(prisma, id),
+    prisma.transaction.findMany({
+      where: { cardId: id, statementMonth: month, kind: { in: ['expense', 'income'] } },
+      include: serialize.TX_INCLUDE,
+      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
+    }),
+    prisma.transaction.findMany({
+      where: { cardId: id, statementMonth: month, kind: 'card_payment' },
+      include: serialize.TX_INCLUDE,
+      orderBy: { date: 'asc' },
+    }),
+  ]);
+  return {
+    card: serialize.card(card),
+    ...statementInfo(card, month, overrides, totals),
+    items: items.map(serialize.transaction),
+    payments: payments.map(serialize.transaction),
+  };
+}
+
+// Carga (o borra, sin fechas) las fechas reales de un resumen y reacomoda las compras.
+async function setStatementDates(prisma, userId, id, month, { closingDate, dueDate }) {
+  const card = await getOwned(prisma, userId, id);
+  await prisma.$transaction(async (db) => {
+    if (!closingDate) {
+      await db.statementOverride.deleteMany({ where: { cardId: id, month } });
+    } else {
+      await db.statementOverride.upsert({
+        where: { cardId_month: { cardId: id, month } },
+        create: { cardId: id, month, closingDate: toDate(closingDate), dueDate: toDate(dueDate) },
+        update: { closingDate: toDate(closingDate), dueDate: toDate(dueDate) },
+      });
+    }
+    await reassignStatements(db, card, `${addMonths(month, -2)}-01`);
+  });
+  return getStatement(prisma, userId, id, month);
+}
+
+module.exports = {
+  getOwned, overridesFor, totalsByMonth, statementInfo, list, get, create, update, remove,
+  listStatements, getStatement, setStatementDates, reassignStatements,
+};

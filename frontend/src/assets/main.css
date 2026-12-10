@@ -1,0 +1,23 @@
+@import 'tailwindcss';
+@plugin 'tailwindcss-primeui';
+@custom-variant dark (&:where(.app-dark, .app-dark *));
+
+html {
+    font-size: 14px;
+}
+
+body {
+    margin: 0;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background: var(--p-surface-50);
+    color: var(--p-text-color);
+}
+
+.app-dark body {
+    background: var(--p-surface-950);
+}
+
+.amount {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
