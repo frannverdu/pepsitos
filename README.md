@@ -33,6 +33,7 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Gastos en otra moneda pagados en pesos**: cargá el precio en dólares (por ejemplo US$ 10 de una suscripción) y cuánto te cobraron en pesos, tanto con una cuenta como con tarjeta (en un pago o en cuotas). Se descuenta en pesos y se ve el precio original. Te sugerimos lo cobrado con tu última cotización. Para pagar en pesos el saldo en dólares de un resumen usá "Pagar resumen".
 - **Lo que viene**: cuánto vas a pagar de tarjetas en los próximos 6 meses (resúmenes y cuotas), cuándo vence cada una y qué meses terminás de pagar compras en cuotas. Un par de días antes del cierre te avisamos lo que lleva el resumen.
 - **Emojis por categoría**: cada categoría tiene su emoji (las iniciales ya vienen con uno) y se ve en los movimientos, el resumen, los presupuestos y la carga rápida.
+- **Campos a la vista**: en el celular, el campo que estás completando se acomoda arriba del teclado y el menú de abajo se esconde mientras escribís.
 - **Tirar para actualizar**: en el celular, arrastrá hacia abajo desde arriba de todo para recargar la pantalla.
 - **Deshacer al borrar**: cuando borrás un movimiento o un pago de tarjeta aparece "Deshacer" durante 5 segundos, sin pedir confirmación.
 - **Teclado de la app**: en el celular, al tocar un monto (carga rápida o el formulario de movimientos) sube desde abajo un teclado con números grandes, suma y resta (por ejemplo `1200+350`). Se cierra con "Listo" o tocando en otro lado. Se puede volver al teclado del celular con el botón del monto o apagarlo en Ajustes.
@@ -43,6 +44,7 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Cuánto subió**: al cargar un gasto que ya pagaste antes te muestra el último precio y cuánto cambió contra hace unos meses (con un botón para usarlo). En Reportes, la lista de gastos que se repiten ordenados por cuánto aumentaron.
 - **Tu mes**: un resumen por mes con estadísticas (gasto por día, días sin gastar, el gasto más grande, dónde más volviste, el día de la semana que más gastás...) y logros (ahorrar el 20%, gastar menos que el mes anterior, cumplir los presupuestos, días sin gastar, etc.). Los primeros 7 días de cada mes el inicio y la campanita te muestran los logros del mes que terminó.
 - **Patrimonio (beta)**: FCI, cripto, acciones, bonos, plazos fijos, inmuebles y vehículos, con historial de valores y ganancia sobre lo invertido. Se suma al saldo del resumen.
+- **Seguro del auto (y de la casa)**: aseguradora, cobertura, cuota, suma asegurada, vencimiento y número de póliza. La cuota se puede cargar sola todos los meses como gasto fijo (en "Seguro del auto"), te avisamos 20 días antes de que venza la póliza y si la suma asegurada quedó bastante por debajo de lo que vale.
 - **Varios usuarios**: cada uno con sus propios datos. El administrador los crea desde Ajustes.
 - Exportación a CSV, modo oscuro y una barra inferior pensada para el celular.
 

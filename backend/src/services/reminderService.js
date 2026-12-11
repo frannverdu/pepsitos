@@ -16,6 +16,8 @@ const DAYS_AHEAD = 5;
 const CLOSING_DAYS = 2;
 // Los primeros días del mes se avisa que están los logros del mes anterior.
 const MONTHLY_DAYS = 7;
+// Cuántos días antes del vencimiento de la póliza de un seguro se avisa.
+const INSURANCE_DAYS = 20;
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 function addDays(date, n) {
@@ -79,6 +81,27 @@ async function list(prisma, userId, now = today()) {
         dismissable: true,
       });
     }
+  }
+
+  // Pólizas de seguro que vencen pronto (o vencieron hace poco), para renovar o comparar.
+  const insured = await prisma.asset.findMany({
+    where: { userId, archived: false, insuranceExpiry: { gte: toDate(addDays(now, -15)), lte: toDate(addDays(now, INSURANCE_DAYS)) } },
+    select: { id: true, name: true, insuranceCompany: true, insuranceExpiry: true },
+  });
+  for (const a of insured) {
+    const date = fromDate(a.insuranceExpiry);
+    const days = daysUntil(date, now);
+    items.push({
+      id: `insurance:${a.id}:${date}`,
+      type: 'insurance',
+      level: days < 0 ? 'danger' : days <= 5 ? 'warn' : 'info',
+      title: `Seguro de ${a.name}`,
+      detail: `${a.insuranceCompany ? `${a.insuranceCompany}: ` : ''}la póliza ${whenText(days)}`,
+      date,
+      amounts: [],
+      link: '/patrimonio',
+      dismissable: true,
+    });
   }
 
   const recurrings = await prisma.recurring.findMany({

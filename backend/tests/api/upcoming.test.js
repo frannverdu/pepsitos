@@ -153,4 +153,47 @@ describeDb('Lo que viene y emojis', () => {
     // Las cuotas no son un precio.
     expect(p.body.find((x) => x.description === 'Heladera')).toBeUndefined();
   });
+
+  test('seguro del vehículo: datos, gasto fijo, aviso de vencimiento', async () => {
+    const bank = (await post('/api/accounts', { name: 'Para seguro', currency: 'ARS', initialBalance: 0 })).body;
+    const soon = (() => { const d = toDate(now); d.setUTCDate(d.getUTCDate() + 10); return fromDate(d); })();
+    // Cuenta en otra moneda que la cuota: no se guarda nada.
+    const usd = (await post('/api/accounts', { name: 'USD seguro', currency: 'USD', initialBalance: 0 })).body;
+    const bad = await post('/api/assets', { name: 'Moto', type: 'vehicle', value: 1, insuranceAmount: 10, insuranceCurrency: 'ARS', insuranceRecurring: { accountId: usd.id } });
+    expect(bad.status).toBe(400);
+    expect((await get('/api/assets')).body.find((a) => a.name === 'Moto')).toBeUndefined();
+    // Otro tipo de bien no lleva seguro.
+    expect((await post('/api/assets', { name: 'FCI', type: 'fci', value: 10, insuranceCompany: 'X' })).status).toBe(400);
+    const r = await post('/api/assets', {
+      name: 'Gol Trend', type: 'vehicle', currency: 'USD', value: 8000,
+      insuranceCompany: 'La Caja', insuranceCoverage: 'Todo riesgo', insurancePolicy: '123',
+      insuranceAmount: 45000, insuranceCurrency: 'ARS', insuredValue: 6000, insuranceExpiry: soon,
+      insuranceRecurring: { accountId: bank.id },
+    });
+    expect(r.status).toBe(201);
+    // La suma asegurada está en otra moneda que el valor: no se compara.
+    expect(r.body.insurance).toMatchObject({ company: 'La Caja', amount: 45000, currency: 'ARS', expiry: soon, gapPct: null });
+    expect(r.body.insurance.recurring).toMatchObject({ accountId: bank.id, amount: 45000, currency: 'ARS' });
+    // El primer pago es el mes que viene, no hoy, y va a "Seguro del auto".
+    expect(r.body.insurance.recurring.nextDate > now).toBe(true);
+    const recOf = async (id) => (await get('/api/recurring')).body.find((x) => x.id === id);
+    const rec = await recOf(r.body.insurance.recurringId);
+    expect(rec.description).toBe('Seguro Gol Trend');
+    expect(rec.categoryName).toBe('Seguro del auto');
+
+    // Suba de la cuota: el gasto fijo la sigue. Suma asegurada en la misma moneda: se compara.
+    const u = await patch(`/api/assets/${r.body.id}`, { insuranceAmount: 52000, insuranceCurrency: 'USD', insuredValue: 6000 });
+    expect(u.status).toBe(200);
+    expect(u.body.insurance.gapPct).toBe(25);
+    expect((await recOf(r.body.insurance.recurringId)).amount).toBe(52000);
+
+    // Aviso de vencimiento de la póliza.
+    const rem = (await get('/api/reminders')).body;
+    expect(rem.find((x) => x.type === 'insurance')).toMatchObject({ title: 'Seguro de Gol Trend', link: '/patrimonio' });
+
+    // Sacar el gasto fijo.
+    const off = await patch(`/api/assets/${r.body.id}`, { insuranceRecurring: null });
+    expect(off.body.insurance.recurringId).toBeNull();
+    expect(await recOf(r.body.insurance.recurringId)).toBeUndefined();
+  });
 });

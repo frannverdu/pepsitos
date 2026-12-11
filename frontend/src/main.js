@@ -12,6 +12,7 @@ import 'primeicons/primeicons.css';
 import '@/assets/main.css';
 import { es } from '@/utils/locale-es';
 import Pepsitos from '@/theme/preset';
+import { keepFocusVisible } from '@/utils/keepFocusVisible';
 
 const app = createApp(App);
 
@@ -37,5 +38,6 @@ app.use(PrimeVue, {
 app.use(ToastService);
 app.use(ConfirmationService);
 app.directive('tooltip', Tooltip);
+keepFocusVisible();
 
 app.mount('#app');

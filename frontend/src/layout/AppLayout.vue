@@ -269,7 +269,7 @@ const initials = computed(() =>
         />
 
         <!-- Barra inferior en el celular -->
-        <nav class="tabbar slide-up lg:hidden fixed z-20 inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <nav class="tabbar hide-on-type slide-up lg:hidden fixed z-20 inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div class="grid grid-cols-5 items-center">
                 <template v-for="t in TABS" :key="t.to ?? 'add'">
                     <div v-if="t.add" class="flex justify-center">

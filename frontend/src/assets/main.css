@@ -266,3 +266,11 @@ body {
 .fade-leave-to {
     opacity: 0;
 }
+
+/* Con el teclado del celular abierto, el menú de abajo se esconde para no tapar
+   el campo que se está completando. */
+@media (pointer: coarse) {
+    body:has(:is(input:not([type='checkbox']):not([type='radio']), textarea):focus) .hide-on-type {
+        display: none;
+    }
+}
