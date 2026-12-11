@@ -90,11 +90,13 @@ const canAdd = computed(() => catalog.accounts.length || catalog.cards.length);
 <template>
     <div class="flex flex-col gap-4">
         <div class="page-bar">
-            <span v-for="(v, cur) in monthly" :key="cur" class="stat-pill"><small>Por mes en {{ cur }}</small><b>{{ money(v, cur) }}</b></span>
-            <span v-if="combined !== null" class="stat-pill" v-tooltip.bottom="`Dólares al MEP ${money(mep.rate, 'ARS')}`">
-                <small>Total por mes ≈</small><b>{{ money(combined, 'ARS') }}</b>
-            </span>
-            <div class="page-actions"><Button label="Nuevo gasto fijo" icon="pi pi-plus" :disabled="!canAdd" @click="open(null)" /></div>
+            <div class="stat-row">
+                <span v-if="combined !== null" class="stat-pill" v-tooltip.bottom="`Dólares al MEP ${money(mep.rate, 'ARS')}`">
+                    <small>Total por mes ≈</small><b>{{ money(combined, 'ARS') }}</b>
+                </span>
+                <span v-for="(v, cur) in monthly" :key="cur" class="stat-pill"><small>Por mes en {{ cur }}</small><b>{{ money(v, cur) }}</b></span>
+            </div>
+            <div class="page-actions"><Button label="Nuevo gasto fijo" icon="pi pi-plus" aria-label="Nuevo gasto fijo" :disabled="!canAdd" @click="open(null)" /></div>
         </div>
 
         <div v-if="loading" class="flex flex-col gap-3"><Skeleton v-for="i in 3" :key="i" height="4rem" /></div>

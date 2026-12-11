@@ -39,7 +39,7 @@ const headline = computed(() => {
     if (d.vsPrev === null) return `Gastaste ${fmt(d.expense)} en total.`;
     const pct = Math.abs(Math.round(d.vsPrev));
     if (pct === 0) return `Gastaste lo mismo que en ${name(addMonths(d.month, -1))}.`;
-    return d.vsPrev < 0 ? `Gastaste ${pct}% menos que en ${name(addMonths(d.month, -1))} 🎉` : `Gastaste ${pct}% más que en ${name(addMonths(d.month, -1))}.`;
+    return d.vsPrev < 0 ? `Gastaste ${pct}% menos que en ${name(addMonths(d.month, -1))}\u00a0🎉` : `Gastaste ${pct}% más que en ${name(addMonths(d.month, -1))}.`;
 });
 
 const stats = computed(() => {

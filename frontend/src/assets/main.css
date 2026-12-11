@@ -83,6 +83,43 @@ h3,
     gap: 0.5rem;
 }
 
+/* Totales de arriba en una sola fila: en el celular se deslizan de costado
+   en vez de partirse en dos renglones. */
+.stat-row {
+    display: flex;
+    gap: 0.5rem;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+}
+.stat-row::-webkit-scrollbar {
+    display: none;
+}
+.stat-row > .stat-pill {
+    flex-shrink: 0;
+    scroll-snap-align: start;
+}
+@media (max-width: 640px) {
+    /* Con totales, el botón de la derecha queda solo con su ícono para entrar en la misma fila. */
+    .page-bar:has(> .stat-row) {
+        flex-wrap: nowrap;
+    }
+    .page-bar:has(> .stat-row) > .page-actions {
+        flex-shrink: 0;
+    }
+    .page-bar:has(> .stat-row) > .page-actions .p-button:has(.p-button-icon) .p-button-label {
+        display: none;
+    }
+    .page-bar:has(> .stat-row) > .page-actions .p-button:has(.p-button-icon) {
+        width: 2.75rem;
+        height: 2.75rem;
+        padding: 0;
+        border-radius: 999px;
+    }
+}
+
 /* Ícono redondo de color para KPIs y listas. */
 .icon-chip {
     display: inline-flex;

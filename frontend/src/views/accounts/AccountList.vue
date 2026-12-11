@@ -27,8 +27,10 @@ function open(account) {
 <template>
     <div class="flex flex-col gap-4">
         <div class="page-bar">
-            <span v-for="(v, cur) in totals" :key="cur" class="stat-pill"><small>Total en {{ cur }}</small><b>{{ money(v, cur) }}</b></span>
-            <div class="page-actions"><Button label="Agregar cuenta" icon="pi pi-plus" @click="open(null)" /></div>
+            <div class="stat-row">
+                <span v-for="(v, cur) in totals" :key="cur" class="stat-pill"><small>Total en {{ cur }}</small><b>{{ money(v, cur) }}</b></span>
+            </div>
+            <div class="page-actions"><Button label="Agregar cuenta" icon="pi pi-plus" aria-label="Agregar cuenta" @click="open(null)" /></div>
         </div>
 
         <Card :pt="{ body: { class: 'p-0!' } }" class="overflow-hidden">

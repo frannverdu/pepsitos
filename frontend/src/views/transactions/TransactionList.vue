@@ -110,10 +110,12 @@ function open(t) {
         </div>
 
         <div v-if="Object.keys(totals).length" class="page-bar">
-            <template v-for="(t, cur) in totals" :key="cur">
-                <span v-if="t.income" class="stat-pill"><small>Entró ({{ cur }})</small><b class="text-green-600 dark:text-green-400">+{{ money(t.income, cur) }}</b></span>
-                <span v-if="t.expense" class="stat-pill"><small>Salió ({{ cur }})</small><b class="text-red-600 dark:text-red-400">−{{ money(t.expense, cur) }}</b></span>
-            </template>
+            <div class="stat-row">
+                <template v-for="(t, cur) in totals" :key="cur">
+                    <span v-if="t.income" class="stat-pill"><small>Entró ({{ cur }})</small><b class="text-green-600 dark:text-green-400">+{{ money(t.income, cur) }}</b></span>
+                    <span v-if="t.expense" class="stat-pill"><small>Salió ({{ cur }})</small><b class="text-red-600 dark:text-red-400">−{{ money(t.expense, cur) }}</b></span>
+                </template>
+            </div>
         </div>
 
         <!-- Celular: lista por día -->
