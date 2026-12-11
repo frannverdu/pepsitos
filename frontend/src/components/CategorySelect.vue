@@ -15,14 +15,19 @@ const props = defineProps({
     // Una categoría archivada que hay que mostrar igual (la del movimiento que se edita).
     keepId: { type: String, default: null },
     // Mostrar "Crear categoría" al final de la lista.
-    creatable: { type: Boolean, default: true }
+    creatable: { type: Boolean, default: true },
+    // Para filtrar: suma la opción "Sin categoría" (valor 'none').
+    withNone: { type: Boolean, default: false }
 });
 const model = defineModel({ type: String, default: null });
 const { catalog } = useCatalog();
 
 const groups = computed(() => {
     const cats = catalog.categories.map((c) => (c.id === props.keepId ? { ...c, archived: false } : c));
-    return groupedCategories(cats, props.kind);
+    const groups = groupedCategories(cats, props.kind);
+    if (!props.withNone) return groups;
+    const none = { id: 'none', name: 'Sin categoría', label: 'Sin categoría', fullLabel: 'Sin categoría', color: '#94a3b8', top: true };
+    return [{ label: 'Sin categoría', items: [none] }, ...groups];
 });
 const selected = computed(() => groups.value.flatMap((g) => g.items).find((i) => i.id === model.value));
 

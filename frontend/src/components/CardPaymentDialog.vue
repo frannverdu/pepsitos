@@ -47,16 +47,6 @@ function defaultAccount(cur) {
     )?.id;
 }
 
-watch(visible, (v) => {
-    if (!v) return;
-    error.value = null;
-    const owed = Object.entries(props.statement.totals).find(([, t]) => t.balance > 0);
-    const cur = owed?.[0] ?? card.value.currency;
-    debitedTouched.value = false;
-    form.value = { currency: cur, toAmount: balanceOf(cur), amount: null, accountId: defaultAccount(cur), date: new Date() };
-    loadRates();
-});
-
 watch(
     () => form.value.currency,
     (cur, old) => {
@@ -99,6 +89,17 @@ async function save() {
         saving.value = false;
     }
 }
+
+// Al abrir (también si se monta ya abierto, como los diálogos que se cargan al usarlos).
+watch(visible, (v) => {
+    if (!v) return;
+    error.value = null;
+    const owed = Object.entries(props.statement.totals).find(([, t]) => t.balance > 0);
+    const cur = owed?.[0] ?? card.value.currency;
+    debitedTouched.value = false;
+    form.value = { currency: cur, toAmount: balanceOf(cur), amount: null, accountId: defaultAccount(cur), date: new Date() };
+    loadRates();
+}, { immediate: true });
 </script>
 
 <template>

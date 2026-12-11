@@ -166,4 +166,13 @@ describeDb('Préstamos', () => {
     expect(points.at(-1)).toBe(950);
     expect(change).toBe(-50);
   });
+
+  test('filtro "Sin categoría": gastos e ingresos sin categoría, sin transferencias', async () => {
+    const acc = (await api.post('/api/accounts', { name: 'Filtro', currency: 'ARS' })).body;
+    await api.post('/api/transactions', { kind: 'expense', accountId: acc.id, amount: 10, date: now, description: 'sin cat' });
+    await api.post('/api/transactions', { kind: 'transfer', accountId: bank.id, toAccountId: acc.id, amount: 5, date: now });
+    const r = await api.get(`/api/transactions?accountId=${acc.id}&categoryId=none`);
+    const items = r.body.items ?? r.body;
+    expect(items.map((t) => t.description)).toEqual(['sin cat']);
+  });
 });

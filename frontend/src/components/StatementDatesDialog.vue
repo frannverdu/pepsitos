@@ -13,13 +13,6 @@ const closing = ref(null);
 const due = ref(null);
 const error = ref(null);
 
-watch(visible, (v) => {
-    if (!v) return;
-    error.value = null;
-    closing.value = fromDateStr(props.statement.closingDate);
-    due.value = fromDateStr(props.statement.dueDate);
-});
-
 async function save(body) {
     error.value = null;
     try {
@@ -31,6 +24,14 @@ async function save(body) {
         error.value = err.message;
     }
 }
+
+// Al abrir (también si se monta ya abierto, como los diálogos que se cargan al usarlos).
+watch(visible, (v) => {
+    if (!v) return;
+    error.value = null;
+    closing.value = fromDateStr(props.statement.closingDate);
+    due.value = fromDateStr(props.statement.dueDate);
+}, { immediate: true });
 </script>
 
 <template>

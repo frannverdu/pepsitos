@@ -18,6 +18,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useDarkMode } from './useDarkMode';
 import { usePullToRefresh } from './usePullToRefresh';
 import { useEdgeBack } from './useEdgeBack';
+import { pageTitle } from '@/service/pageTitle';
 
 const route = useRoute();
 const router = useRouter();
@@ -166,12 +167,31 @@ onMounted(() => {
 });
 onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey));
 
+// La barra de arriba se marca (borde y fondo más sólido) apenas se baja, para que
+// lo que pasa por detrás no se mezcle con el título.
+const scrolled = ref(false);
+const onScroll = () => (scrolled.value = window.scrollY > 4);
+onMounted(() => window.addEventListener('scroll', onScroll, { passive: true }));
+onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
+
 const canAdd = computed(() => catalog.accounts.length > 0 || catalog.cards.length > 0);
 function add() {
     if (canAdd.value) adding.value = true;
     else router.push('/cuentas');
 }
 const showBack = computed(() => ['card', 'statement'].includes(route.name));
+// Volver: a la pantalla anterior si se vino desde la app; si se entró directo
+// (un link o un aviso), a la pantalla de arriba.
+function goBack() {
+    if (window.history.state?.back) return router.back();
+    router.push(route.name === 'statement' ? `/tarjetas/${route.params.id}` : '/tarjetas');
+}
+const title = computed(() => pageTitle.value ?? route.meta.title);
+watch(
+    () => route.path,
+    () => (pageTitle.value = null)
+);
+watch(title, (t) => (document.title = t ? `${t} · Pepsitos` : 'Pepsitos'), { immediate: true });
 const initials = computed(() =>
     (user.value?.name ?? '?')
         .split(/\s+/)
@@ -230,16 +250,18 @@ const initials = computed(() =>
         </Drawer>
 
         <div class="lg:ml-68">
-            <header class="app-header sticky top-0 z-10 flex items-center gap-1 px-3 sm:px-5 md:px-8 pb-2 pt-[max(0.6rem,env(safe-area-inset-top))] sm:py-3">
-                <Button v-if="showBack" icon="pi pi-arrow-left" text rounded severity="secondary" aria-label="Volver" @click="router.back()" />
+            <header :class="{ scrolled }" class="app-header sticky top-0 z-10 flex items-center gap-1 px-3 sm:px-5 md:px-8 pb-2 pt-[max(0.6rem,env(safe-area-inset-top))] sm:py-3">
+                <Button v-if="showBack" icon="pi pi-arrow-left" text rounded severity="secondary" aria-label="Volver" @click="goBack" />
                 <img v-else src="/icon.svg" alt="" width="30" height="30" class="lg:hidden rounded-lg mr-1" />
-                <h1 class="m-0 text-xl sm:text-2xl font-bold flex-1 truncate pl-1 tracking-tight">{{ route.meta.title }}</h1>
+                <h1 class="m-0 text-xl sm:text-2xl font-bold flex-1 truncate pl-1 tracking-tight">{{ title }}</h1>
                 <Button icon="pi pi-search" text rounded severity="secondary" aria-label="Buscar" v-tooltip.bottom="'Buscar (Ctrl+K)'" @click="searching = true" />
                 <OverlayBadge v-if="reminders.length" :value="reminders.length" :severity="urgent ? 'danger' : 'info'" size="small" class="mr-1" :class="{ 'bell-ring': urgent }">
                     <Button icon="pi pi-bell" text rounded severity="secondary" aria-label="Avisos" @click="bell.toggle($event)" />
                 </OverlayBadge>
                 <Button v-else icon="pi pi-bell" text rounded severity="secondary" aria-label="Avisos" @click="bell.toggle($event)" />
                 <Button :icon="dark ? 'pi pi-sun' : 'pi pi-moon'" text rounded severity="secondary" aria-label="Modo oscuro" @click="toggleDark" />
+                <!-- En la compu el botón de cargar va arriba: flotando tapaba montos de las listas. -->
+                <Button label="Nuevo movimiento" icon="pi pi-plus" class="hidden! lg:inline-flex! ml-2" @click="add" />
                 <button type="button" class="avatar avatar-sm lg:hidden! ml-1 border-0 cursor-pointer" aria-label="Usuario" @click="userMenu.toggle($event)">{{ initials }}</button>
                 <Menu ref="userMenu" :model="userItems" popup />
             </header>
@@ -284,16 +306,6 @@ const initials = computed(() =>
             </main>
         </div>
 
-        <!-- Botón flotante en pantallas grandes -->
-        <Button
-            icon="pi pi-plus"
-            rounded
-            size="large"
-            class="fab hidden! lg:inline-flex! fixed! right-8 bottom-8 z-20 w-15! h-15! text-xl!"
-            aria-label="Nuevo movimiento"
-            v-tooltip.left="'Nuevo movimiento'"
-            @click="add"
-        />
 
         <!-- Barra inferior en el celular -->
         <nav class="tabbar hide-on-type slide-up lg:hidden fixed z-20 inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -416,6 +428,14 @@ const initials = computed(() =>
     background: color-mix(in srgb, var(--app-bg) 82%, transparent);
     backdrop-filter: saturate(1.6) blur(14px);
     -webkit-backdrop-filter: saturate(1.6) blur(14px);
+    border-bottom: 1px solid transparent;
+    transition:
+        background-color 0.2s,
+        border-color 0.2s;
+}
+.app-header.scrolled {
+    background: var(--app-bg);
+    border-bottom-color: var(--p-content-border-color);
 }
 .tabbar {
     border-radius: 1.4rem;

@@ -55,4 +55,11 @@ app.directive('tooltip', Tooltip);
 keepFocusVisible();
 sheetSwipe();
 
+// PrimeVue enfoca la X del diálogo al abrirlo y le fuerza el anillo de foco, que
+// con dedo o mouse queda como un círculo raro. Se marca cómo se está usando la app
+// para mostrar ese anillo solo con teclado (ver .pointer-input en main.css).
+const root = document.documentElement;
+document.addEventListener('pointerdown', () => root.classList.add('pointer-input'), { capture: true, passive: true });
+document.addEventListener('keydown', (e) => e.key === 'Tab' && root.classList.remove('pointer-input'), { capture: true });
+
 app.mount('#app');

@@ -96,7 +96,7 @@ function open(t) {
 
         <div class="grid grid-cols-2 md:grid-cols-3 gap-2 md:gap-3 items-start">
             <Select v-model="source" :options="sourceOptions" optionLabel="label" optionValue="value" optionGroupLabel="label" optionGroupChildren="items" placeholder="Cuentas y tarjetas" showClear fluid />
-            <CategorySelect v-model="categoryId" :kind="null" placeholder="Categorías" />
+            <CategorySelect v-model="categoryId" :kind="null" placeholder="Categorías" withNone />
             <div class="col-span-2 md:col-span-1 flex flex-col gap-1">
                 <IconField>
                     <InputIcon class="pi pi-search" />
@@ -152,6 +152,7 @@ function open(t) {
                             <span v-else-if="data.kind === 'income' && data.cardId" class="text-muted-color"><i class="pi pi-replay text-xs mr-1" />Devolución</span>
                             <span v-else-if="data.categoryName" class="flex items-center gap-2"><CatDot :color="data.categoryColor" :emoji="data.categoryEmoji" />{{ categoryLabel(data.categoryName, data.categoryParentName) }}</span>
                             <span v-else-if="data.kind === 'transfer' || data.kind === 'card_payment'" class="text-muted-color">{{ KIND_LABELS[data.kind] }}</span>
+                            <span v-else class="flex items-center gap-2 text-muted-color"><CatDot color="#94a3b8" />Sin categoría</span>
                         </template>
                     </Column>
                     <Column header="Cuenta / tarjeta">

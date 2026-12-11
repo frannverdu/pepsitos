@@ -1,4 +1,5 @@
 <script setup>
+import { pageTitle } from '@/service/pageTitle';
 import CreditCardFace from '@/components/CreditCardFace.vue';
 import CardFormDialog from '@/components/CardFormDialog.vue';
 import StatementTotals from '@/components/StatementTotals.vue';
@@ -30,13 +31,14 @@ async function load() {
 }
 watch([() => route.params.id, () => catalog.version], load, { immediate: true });
 
+watch(card, (c) => (pageTitle.value = c?.name ?? null), { immediate: true });
+
 const usage = computed(() => (card.value?.creditLimit ? Math.min(100, Math.max(0, Math.round((card.value.used / card.value.creditLimit) * 100))) : 0));
 </script>
 
 <template>
     <div v-if="card" class="flex flex-col gap-4">
         <div class="flex items-center gap-2 flex-wrap">
-            <Button label="Tarjetas" icon="pi pi-arrow-left" text @click="router.push('/tarjetas')" />
             <span class="flex-1" />
             <Button label="Editar" icon="pi pi-pencil" severity="secondary" outlined @click="editDialog = true" />
             <Button label="Nuevo gasto" icon="pi pi-plus" @click="addDialog = true" />

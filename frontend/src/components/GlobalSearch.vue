@@ -3,7 +3,7 @@ import CatDot from '@/components/CatDot.vue';
 import TxAmount from '@/components/TxAmount.vue';
 import { apiService } from '@/service/api';
 import { emojiOf, useCatalog } from '@/service/catalog';
-import { shortDate } from '@/utils/format';
+import { accountType, shortDate } from '@/utils/format';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -47,7 +47,7 @@ const sections = computed(() => {
     if (pages.length) out.push({ title: 'Pantallas', items: pages });
     const accounts = catalog.accounts
         .filter((a) => matches(a.name))
-        .map((a) => ({ key: `a${a.id}`, label: a.name, sub: a.currency, icon: 'pi pi-wallet', run: go({ path: '/movimientos', query: { cuenta: a.id } }) }));
+        .map((a) => ({ key: `a${a.id}`, label: a.name, sub: a.currency, icon: accountType(a.type).icon, run: go({ path: '/movimientos', query: { cuenta: a.id } }) }));
     const cards = catalog.cards
         .filter((c) => matches(c.name))
         .map((c) => ({ key: `c${c.id}`, label: c.name, sub: 'Tarjeta', icon: 'pi pi-credit-card', run: go(`/tarjetas/${c.id}`) }));
@@ -100,14 +100,6 @@ watch(q, (v) => {
     }, 250);
 });
 
-watch(visible, (v) => {
-    if (!v) return;
-    q.value = '';
-    txs.value = [];
-    active.value = 0;
-    nextTick(() => input.value?.$el?.focus?.() ?? input.value?.focus?.());
-});
-
 function choose(item) {
     if (!item) return;
     visible.value = false;
@@ -126,6 +118,15 @@ function onKey(e) {
     }
 }
 const indexOf = (item) => flat.value.indexOf(item);
+
+// Al abrir (también si se monta ya abierto, como los diálogos que se cargan al usarlos).
+watch(visible, (v) => {
+    if (!v) return;
+    q.value = '';
+    txs.value = [];
+    active.value = 0;
+    nextTick(() => input.value?.$el?.focus?.() ?? input.value?.focus?.());
+}, { immediate: true });
 </script>
 
 <template>

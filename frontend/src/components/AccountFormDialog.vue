@@ -18,14 +18,6 @@ const error = ref(null);
 const saving = ref(false);
 const editing = computed(() => Boolean(props.account));
 
-watch(visible, (v) => {
-    if (!v) return;
-    error.value = null;
-    form.value = props.account
-        ? { ...props.account }
-        : { name: '', type: 'bank', currency: user.value?.baseCurrency ?? 'ARS', initialBalance: 0, color: COLORS[0] };
-});
-
 async function save() {
     error.value = null;
     saving.value = true;
@@ -63,6 +55,15 @@ function remove() {
         }
     });
 }
+
+// Al abrir (también si se monta ya abierto, como los diálogos que se cargan al usarlos).
+watch(visible, (v) => {
+    if (!v) return;
+    error.value = null;
+    form.value = props.account
+        ? { ...props.account }
+        : { name: '', type: 'bank', currency: user.value?.baseCurrency ?? 'ARS', initialBalance: 0, color: COLORS[0] };
+}, { immediate: true });
 </script>
 
 <template>

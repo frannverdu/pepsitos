@@ -27,7 +27,12 @@ async function list(prisma, userId, f) {
   if (Object.keys(date).length) where.date = date;
   if (f.accountId) where.OR = [{ accountId: f.accountId }, { toAccountId: f.accountId }];
   if (f.cardId) where.cardId = f.cardId;
-  if (f.categoryId) {
+  if (f.categoryId === 'none') {
+    // "Sin categoría": gastos e ingresos que no tienen, sin transferencias ni ajustes.
+    where.categoryId = null;
+    where.adjustment = false;
+    if (!f.kind) where.kind = { in: ['expense', 'income'] };
+  } else if (f.categoryId) {
     // Una categoría incluye sus subcategorías.
     const subs = await prisma.category.findMany({ where: { parentId: f.categoryId, userId }, select: { id: true } });
     where.categoryId = { in: [f.categoryId, ...subs.map((c) => c.id)] };

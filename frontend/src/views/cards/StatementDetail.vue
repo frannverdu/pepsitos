@@ -1,4 +1,5 @@
 <script setup>
+import { pageTitle } from '@/service/pageTitle';
 import CardPaymentDialog from '@/components/CardPaymentDialog.vue';
 import CatDot from '@/components/CatDot.vue';
 import StatementDatesDialog from '@/components/StatementDatesDialog.vue';
@@ -33,6 +34,7 @@ async function load() {
 watch([() => route.params.id, () => route.params.month, () => catalog.version], load, { immediate: true });
 
 const totals = computed(() => Object.entries(st.value?.totals ?? {}).map(([currency, t]) => ({ currency, ...t })));
+watch(st, (s) => (pageTitle.value = s?.card.name ?? null), { immediate: true });
 const go = (n) => router.push(`/tarjetas/${route.params.id}/${addMonths(route.params.month, n)}`);
 
 function edit(t) {
@@ -55,7 +57,6 @@ function removePayment(p) {
     <Message v-if="error" severity="error">{{ error }}</Message>
     <div v-else-if="st" class="flex flex-col gap-4">
         <div class="flex items-center gap-2">
-            <Button :label="st.card.name" icon="pi pi-arrow-left" text @click="router.push(`/tarjetas/${st.card.id}`)" />
             <span class="flex-1" />
             <Button icon="pi pi-chevron-left" severity="secondary" outlined aria-label="Resumen anterior" @click="go(-1)" />
             <Button icon="pi pi-chevron-right" severity="secondary" outlined aria-label="Resumen siguiente" @click="go(1)" />
@@ -64,7 +65,7 @@ function removePayment(p) {
         <Card>
             <template #title>
                 <div class="flex items-center gap-2 flex-wrap">
-                    <span class="capitalize">{{ st.card.name }} · {{ monthName(st.month) }}</span>
+                    <span class="capitalize">{{ monthName(st.month) }}</span>
                     <Tag :value="STATEMENT_STATUS[st.status].label" :severity="STATEMENT_STATUS[st.status].severity" />
                 </div>
             </template>

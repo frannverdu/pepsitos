@@ -15,7 +15,7 @@ import { apiService } from '@/service/api';
 import { checkBudget } from '@/service/budgetCheck';
 import { emojiOf, useCatalog } from '@/service/catalog';
 import { useRates } from '@/service/rates';
-import { categoryLabel, money, toDateStr } from '@/utils/format';
+import { accountType, categoryLabel, money, toDateStr } from '@/utils/format';
 import { useToast } from 'primevue/usetoast';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -49,7 +49,7 @@ const activeCards = computed(() => catalog.cards.filter((c) => !c.archived));
 const activeAccounts = computed(() => catalog.accounts.filter((a) => !a.archived));
 const sources = computed(() => [
     ...(kind.value === 'expense' ? activeCards.value.map((c) => ({ key: `card:${c.id}`, label: c.name, icon: 'pi pi-credit-card', card: c })) : []),
-    ...activeAccounts.value.map((a) => ({ key: `acc:${a.id}`, label: a.name, sub: a.currency, icon: 'pi pi-wallet', account: a }))
+    ...activeAccounts.value.map((a) => ({ key: `acc:${a.id}`, label: a.name, sub: a.currency, icon: accountType(a.type).icon, account: a }))
 ]);
 const source = computed(() => sources.value.find((s) => s.key === form.value.source) ?? null);
 const newCategory = ref(false);

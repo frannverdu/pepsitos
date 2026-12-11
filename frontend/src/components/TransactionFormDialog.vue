@@ -113,14 +113,6 @@ function reset() {
             .catch(() => {});
     }
 }
-watch(visible, (v) => {
-    if (!v) return;
-    reset();
-    autoCat.reset();
-    chargedTouched.value = Boolean(props.transaction?.originalCurrency);
-    loadRates();
-});
-
 const sourceRef = computed(() => {
     const [type, id] = (form.value.source ?? '').split(':');
     return { type, id };
@@ -287,6 +279,15 @@ function remove() {
         toast
     });
 }
+
+// Al abrir (también si se monta ya abierto, como los diálogos que se cargan al usarlos).
+watch(visible, (v) => {
+    if (!v) return;
+    reset();
+    autoCat.reset();
+    chargedTouched.value = Boolean(props.transaction?.originalCurrency);
+    loadRates();
+}, { immediate: true });
 </script>
 
 <template>

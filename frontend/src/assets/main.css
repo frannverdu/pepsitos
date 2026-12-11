@@ -379,3 +379,25 @@ body {
         transform: translateY(100%);
     }
 }
+
+/* La X de los diálogos se enfoca sola al abrir: sin anillo si no se usa teclado. */
+.pointer-input .p-dialog-close-button:focus-visible {
+    outline: none;
+}
+
+/* Botones de los formularios (la fila con "Guardar") siempre a la vista: en
+   formularios largos quedan pegados abajo mientras se desplaza el contenido. */
+.p-dialog-content form > div:last-child:has(> button[type='submit']) {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin: 0 -1.125rem -1.125rem;
+    padding: 0.75rem 1.125rem 1.125rem;
+    background: var(--p-dialog-background);
+}
+@media (max-width: 575px) {
+    .p-dialog-content form > div:last-child:has(> button[type='submit']) {
+        border-top: 1px solid var(--p-content-border-color);
+        padding-bottom: max(1.125rem, env(safe-area-inset-bottom));
+    }
+}

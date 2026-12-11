@@ -198,10 +198,10 @@ const hasData = computed(() => data.value && data.value.series.some((s) => s.inc
             <Card v-if="catList.length" :pt="{ body: { class: 'p-0! pt-4!' } }" class="overflow-hidden">
                 <template #title><span class="px-5">Este mes contra el anterior</span></template>
                 <template #content>
-                    <DataTable :value="catList" dataKey="name" size="small">
+                    <DataTable :value="catList" dataKey="name" size="small" class="edge-table">
                         <Column header="Categoría">
                             <template #body="{ data: c }">
-                                <router-link :to="{ path: '/movimientos', query: { mes: month, categoria: c.categoryId ?? undefined, tipo: catKind === 'income' ? 'income' : undefined } }" class="flex items-center gap-2 no-underline text-color">
+                                <router-link :to="{ path: '/movimientos', query: { mes: month, categoria: c.categoryId ?? 'none', tipo: catKind === 'income' ? 'income' : undefined } }" class="flex items-center gap-2 no-underline text-color">
                                     <CatDot :color="c.color" :emoji="emojiOf(c.categoryId)" />{{ c.name }}
                                 </router-link>
                             </template>
@@ -233,6 +233,13 @@ const hasData = computed(() => data.value && data.value.series.some((s) => s.inc
 </template>
 
 <style scoped>
+/* La tabla va de borde a borde de la tarjeta: primera y última columna con el mismo margen que el título. */
+.edge-table :deep(:is(th, td):first-child) {
+    padding-left: 1.25rem;
+}
+.edge-table :deep(:is(th, td):last-child) {
+    padding-right: 1.25rem;
+}
 .kpi-row {
     scrollbar-width: none;
 }

@@ -49,7 +49,7 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Tu mes**: un resumen por mes con estadísticas (gasto por día, días sin gastar, el gasto más grande, dónde más volviste, el día de la semana que más gastás...) y logros (ahorrar el 20%, gastar menos que el mes anterior, cumplir los presupuestos, días sin gastar, etc.). Los primeros 7 días de cada mes el inicio y la campanita te muestran los logros del mes que terminó.
 - **Patrimonio (beta)**: FCI, cripto, acciones, bonos, plazos fijos, inmuebles y vehículos, con historial de valores y ganancia sobre lo invertido. Cada bien se carga en pesos, dólares u otra moneda, y todo el patrimonio se puede ver en ARS o en USD con el dólar MEP del día (de dolarapi.com; la evolución usa el MEP de cada fecha, de argentinadatos.com). Se ve solo en su pantalla: no se suma al saldo del resumen.
 - **Varios usuarios**: cada uno con sus propios datos. El administrador los crea desde Ajustes.
-- Exportación a CSV, modo oscuro y una barra inferior pensada para el celular. En el celular los formularios suben desde abajo y se cierran deslizándolos hacia abajo; al entrar a un detalle la pantalla entra de costado y, con la app instalada, se vuelve deslizando desde el borde izquierdo.
+- Exportación a CSV, modo oscuro y una barra inferior pensada para el celular. En el celular los formularios suben desde abajo, con los botones siempre a la vista, y se cierran deslizándolos hacia abajo; al entrar a un detalle la pantalla entra de costado y, con la app instalada, se vuelve deslizando desde el borde izquierdo.
 
 ## Desarrollo
 

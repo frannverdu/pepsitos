@@ -22,22 +22,6 @@ const editing = computed(() => Boolean(props.card));
 const days = Array.from({ length: 31 }, (_, i) => i + 1);
 const accountOptions = computed(() => catalog.accounts.filter((a) => !a.archived).map((a) => ({ label: `${a.name} (${a.currency})`, value: a.id })));
 
-watch(visible, (v) => {
-    if (!v) return;
-    error.value = null;
-    form.value = props.card
-        ? { ...props.card }
-        : {
-              name: '',
-              currency: user.value?.baseCurrency ?? 'ARS',
-              creditLimit: null,
-              closingDay: 25,
-              dueDay: 5,
-              payAccountId: catalog.accounts.find((a) => !a.archived)?.id ?? null,
-              color: COLORS[1]
-          };
-});
-
 async function save() {
     error.value = null;
     saving.value = true;
@@ -84,6 +68,23 @@ function remove() {
         }
     });
 }
+
+// Al abrir (también si se monta ya abierto, como los diálogos que se cargan al usarlos).
+watch(visible, (v) => {
+    if (!v) return;
+    error.value = null;
+    form.value = props.card
+        ? { ...props.card }
+        : {
+              name: '',
+              currency: user.value?.baseCurrency ?? 'ARS',
+              creditLimit: null,
+              closingDay: 25,
+              dueDay: 5,
+              payAccountId: catalog.accounts.find((a) => !a.archived)?.id ?? null,
+              color: COLORS[1]
+          };
+}, { immediate: true });
 </script>
 
 <template>

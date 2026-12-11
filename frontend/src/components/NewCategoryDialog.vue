@@ -28,15 +28,6 @@ const parents = computed(() => [
 ]);
 const parent = computed(() => catalog.categories.find((c) => c.id === form.value.parentId) ?? null);
 
-watch(visible, (v) => {
-    if (!v) return;
-    const n = props.name.trim();
-    form.value = { name: n ? n[0].toUpperCase() + n.slice(1) : '', parentId: null, emoji: null, color: COLORS[catalog.categories.length % COLORS.length] };
-    showEmojis.value = false;
-    error.value = null;
-    nextTick(() => nameInput.value?.$el?.focus?.());
-});
-
 async function save() {
     const f = form.value;
     if (!f.name.trim()) return (error.value = 'Poné un nombre');
@@ -56,6 +47,16 @@ async function save() {
         saving.value = false;
     }
 }
+
+// Al abrir (también si se monta ya abierto, como los diálogos que se cargan al usarlos).
+watch(visible, (v) => {
+    if (!v) return;
+    const n = props.name.trim();
+    form.value = { name: n ? n[0].toUpperCase() + n.slice(1) : '', parentId: null, emoji: null, color: COLORS[catalog.categories.length % COLORS.length] };
+    showEmojis.value = false;
+    error.value = null;
+    nextTick(() => nameInput.value?.$el?.focus?.());
+}, { immediate: true });
 </script>
 
 <template>

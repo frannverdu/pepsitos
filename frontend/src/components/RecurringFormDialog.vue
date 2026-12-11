@@ -26,45 +26,6 @@ const saving = ref(false);
 const error = ref(null);
 const editing = computed(() => Boolean(props.recurring));
 
-watch(visible, (v) => {
-    if (!v) return;
-    error.value = null;
-    const r = props.recurring;
-    const firstCard = catalog.cards.find((c) => !c.archived);
-    const firstAccount = catalog.accounts.find((a) => !a.archived);
-    form.value = r
-        ? {
-              kind: r.kind,
-              description: r.description,
-              amount: r.amount,
-              currency: r.currency,
-              source: r.cardId ? `card:${r.cardId}` : `acc:${r.accountId}`,
-              categoryId: r.categoryId,
-              frequency: r.frequency,
-              interval: r.interval,
-              nextDate: fromDateStr(r.nextDate),
-              endDate: fromDateStr(r.endDate),
-              autoCreate: r.autoCreate,
-              active: r.active,
-              note: r.note ?? ''
-          }
-        : {
-              kind: 'expense',
-              description: '',
-              amount: null,
-              currency: null,
-              source: firstCard ? `card:${firstCard.id}` : firstAccount ? `acc:${firstAccount.id}` : null,
-              categoryId: null,
-              frequency: 'monthly',
-              interval: 1,
-              nextDate: new Date(),
-              endDate: null,
-              autoCreate: true,
-              active: true,
-              note: ''
-          };
-});
-
 const sourceRef = computed(() => {
     const [type, id] = (form.value.source ?? '').split(':');
     return { type, id };
@@ -153,6 +114,46 @@ function remove() {
         }
     });
 }
+
+// Al abrir (también si se monta ya abierto, como los diálogos que se cargan al usarlos).
+watch(visible, (v) => {
+    if (!v) return;
+    error.value = null;
+    const r = props.recurring;
+    const firstCard = catalog.cards.find((c) => !c.archived);
+    const firstAccount = catalog.accounts.find((a) => !a.archived);
+    form.value = r
+        ? {
+              kind: r.kind,
+              description: r.description,
+              amount: r.amount,
+              currency: r.currency,
+              source: r.cardId ? `card:${r.cardId}` : `acc:${r.accountId}`,
+              categoryId: r.categoryId,
+              frequency: r.frequency,
+              interval: r.interval,
+              nextDate: fromDateStr(r.nextDate),
+              endDate: fromDateStr(r.endDate),
+              autoCreate: r.autoCreate,
+              active: r.active,
+              note: r.note ?? ''
+          }
+        : {
+              kind: 'expense',
+              description: '',
+              amount: null,
+              currency: null,
+              source: firstCard ? `card:${firstCard.id}` : firstAccount ? `acc:${firstAccount.id}` : null,
+              categoryId: null,
+              frequency: 'monthly',
+              interval: 1,
+              nextDate: new Date(),
+              endDate: null,
+              autoCreate: true,
+              active: true,
+              note: ''
+          };
+}, { immediate: true });
 </script>
 
 <template>

@@ -14,7 +14,7 @@ import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
 import { emojiOf, useCatalog } from '@/service/catalog';
 import { useReminders } from '@/service/reminders';
-import { addMonths, categoryLabel, currentMonth, money, monthName, shortDate, STATEMENT_STATUS } from '@/utils/format';
+import { accountType, addMonths, categoryLabel, currentMonth, money, monthName, shortDate, STATEMENT_STATUS } from '@/utils/format';
 import { computed, ref, watch } from 'vue';
 import VueApexCharts from 'vue3-apexcharts';
 import { useRoute, useRouter } from 'vue-router';
@@ -141,6 +141,8 @@ const hero = computed(() => {
 
 // Detalle por subcategoría: se abre tocando la categoría.
 const open = ref(null);
+// "Sin categoría" no tiene id: se usa 'none' (también es el filtro de Movimientos).
+const catKey = (c) => c.categoryId ?? 'none';
 const hasDetail = (c) => c.children.length > 1 || (c.children[0] && c.children[0].name !== 'General');
 
 const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.status);
@@ -238,18 +240,18 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
                                     <button
                                         type="button"
                                         class="flex flex-col gap-1 w-full text-left border-0 bg-transparent text-color hover:bg-emphasis rounded-md p-1 -m-1 cursor-pointer"
-                                        @click="hasDetail(c) ? (open = open === c.categoryId ? null : c.categoryId) : router.push({ path: '/movimientos', query: { mes: month, categoria: c.categoryId ?? undefined } })"
+                                        @click="hasDetail(c) ? (open = open === catKey(c) ? null : catKey(c)) : router.push({ path: '/movimientos', query: { mes: month, categoria: catKey(c) } })"
                                     >
                                         <div class="flex justify-between gap-2 w-full">
                                             <span class="flex items-center gap-2">
                                                 <CatDot :color="c.color" :emoji="emojiOf(c.categoryId)" />{{ c.name }}
-                                                <i v-if="hasDetail(c)" class="pi text-xs text-muted-color" :class="open === c.categoryId ? 'pi-chevron-up' : 'pi-chevron-down'" />
+                                                <i v-if="hasDetail(c)" class="pi text-xs text-muted-color" :class="open === catKey(c) ? 'pi-chevron-up' : 'pi-chevron-down'" />
                                             </span>
                                             <span class="amount font-semibold">{{ money(c.total, data.baseCurrency) }}</span>
                                         </div>
                                         <ProgressBar :value="Math.round((c.total / data.expense) * 100)" :showValue="false" class="w-full" style="height: 0.4rem" :pt="{ value: { style: { background: c.color } } }" />
                                     </button>
-                                    <ul v-if="open === c.categoryId" class="list-none pl-5 m-0 mt-2 flex flex-col gap-1 text-sm">
+                                    <ul v-if="open === catKey(c)" class="list-none pl-5 m-0 mt-2 flex flex-col gap-1 text-sm">
                                         <li v-for="sub in c.children" :key="sub.categoryId ?? 'none'">
                                             <router-link :to="{ path: '/movimientos', query: { mes: month, categoria: sub.categoryId ?? undefined } }" class="flex justify-between no-underline text-color hover:underline">
                                                 <span class="text-muted-color">{{ sub.name }}</span>
@@ -271,7 +273,7 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
                         <ul class="list-none p-0 m-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <li v-for="a in data?.accounts ?? []" :key="a.id">
                                 <router-link :to="{ path: '/movimientos', query: { cuenta: a.id } }" class="row-link">
-                                    <span class="icon-chip text-white" :style="{ background: a.color }"><i class="pi pi-wallet" /></span>
+                                    <span class="icon-chip text-white" :style="{ background: a.color }"><i :class="accountType(a.type).icon" /></span>
                                     <span class="flex-1 min-w-0 truncate font-medium">{{ a.name }}</span>
                                     <span class="amount font-semibold" :class="{ 'text-red-500': a.balance < 0 }">{{ money(a.balance, a.currency) }}</span>
                                 </router-link>
