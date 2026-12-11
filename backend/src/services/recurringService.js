@@ -57,6 +57,15 @@ function advance(date, frequency, interval, anchorDay) {
   return dayInMonth(addMonths(monthOf(date), months), anchorDay ?? Number(date.slice(8, 10)));
 }
 
+// Un gasto fijo corre desde hoy para adelante: si la primera fecha ya pasó,
+// se usa la siguiente que corresponda (no se cargan meses anteriores).
+function fromToday(date, frequency = 'monthly', interval = 1, anchorDay = Number(date.slice(8, 10))) {
+  const now = today();
+  let d = date;
+  for (let guard = 0; d < now && guard < 600; guard++) d = advance(d, frequency, interval, anchorDay);
+  return d;
+}
+
 async function getOwned(prisma, userId, id) {
   const r = await prisma.recurring.findFirst({ where: { id, userId } });
   if (!r) throw new AppError('Gasto fijo no encontrado', 404);
@@ -106,14 +115,17 @@ async function get(prisma, userId, id) {
 
 async function create(prisma, userId, data) {
   const d = await resolve(prisma, userId, data);
-  const nextDate = d.nextDate ?? today();
+  const first = d.nextDate ?? today();
+  const nextDate = fromToday(first, d.frequency, d.interval);
   const r = await prisma.recurring.create({
     data: {
       ...d,
       userId,
       nextDate: toDate(nextDate),
       endDate: d.endDate ? toDate(d.endDate) : null,
-      anchorDay: Number(nextDate.slice(8, 10)),
+      anchorDay: Number(first.slice(8, 10)),
+      // Si la fecha de fin ya pasó, nace terminado.
+      ...(d.endDate && nextDate > d.endDate ? { active: false } : {}),
       note: d.note || null,
     },
   });
@@ -126,7 +138,7 @@ async function update(prisma, userId, id, data) {
   const d = await resolve(prisma, userId, data, current);
   if (d.nextDate) {
     d.anchorDay = Number(d.nextDate.slice(8, 10));
-    d.nextDate = toDate(d.nextDate);
+    d.nextDate = toDate(fromToday(d.nextDate, d.frequency ?? current.frequency, d.interval ?? current.interval, d.anchorDay));
   }
   if (d.endDate !== undefined) d.endDate = d.endDate ? toDate(d.endDate) : null;
   if (d.note === '') d.note = null;

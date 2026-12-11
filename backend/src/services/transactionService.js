@@ -185,7 +185,17 @@ async function update(prisma, userId, id, data, scope = 'one') {
   }
   if (f.note === '') f.note = null;
   if (f.toAmount !== undefined && t.toAmount === null) delete f.toAmount;
-  if (f.originalAmount !== undefined && !t.originalCurrency) delete f.originalAmount;
+  if (f.originalCurrency !== undefined) {
+    // Solo gastos e ingresos de una cuenta: el precio puede estar en otra moneda.
+    if (!t.accountId || (t.kind !== 'expense' && t.kind !== 'income')) delete f.originalCurrency;
+    else if (f.originalCurrency === null || f.originalCurrency === t.currency) {
+      f.originalCurrency = null;
+      f.originalAmount = null;
+    } else if (!f.originalAmount && !t.originalAmount) {
+      throw new AppError(`Falta el precio en ${f.originalCurrency}`, 400);
+    }
+  }
+  if (f.originalAmount !== undefined && f.originalAmount !== null && !t.originalCurrency && !f.originalCurrency) delete f.originalAmount;
   if (f.statementMonth && !t.cardId) delete f.statementMonth;
   // Con monedas iguales los dos lados de una transferencia o pago son el mismo monto.
   if (f.amount && t.toAmount !== null && t.currency === t.toCurrency && f.toAmount === undefined) f.toAmount = f.amount;

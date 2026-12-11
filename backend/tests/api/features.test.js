@@ -104,14 +104,16 @@ describeDb('Funciones nuevas contra MySQL', () => {
   test('gastos fijos: automáticos atrasados, pendientes, registrar y saltear', async () => {
     const t = today();
     const start = addMonthsToDate(t, -2);
-    // Suscripción en dólares en la tarjeta, automática, empezó hace dos meses: se cargan 3.
+    // Suscripción en dólares en la tarjeta, automática, con fecha de hace dos meses:
+    // no se cargan los meses anteriores, solo desde hoy (el de este mes, hoy o más adelante).
     const netflix = (await api.post('/api/recurring', {
       description: 'Netflix', amount: 12.99, currency: 'USD', cardId: card.id, categoryId: cat('Suscripciones').id, nextDate: start,
     })).body;
     expect(netflix.currency).toBe('USD');
-    expect(netflix.nextDate).toBe(addMonthsToDate(t, 1).slice(0, 8) + netflix.nextDate.slice(8));
     const txs = await prisma.transaction.findMany({ where: { recurringId: netflix.id }, orderBy: { date: 'asc' } });
-    expect(txs.length).toBe(3);
+    expect(txs.length).toBeLessThanOrEqual(1);
+    expect(txs.every((x) => x.date.toISOString().slice(0, 10) >= t)).toBe(true);
+    expect(netflix.nextDate >= t).toBe(true);
     expect(txs.every((x) => x.currency === 'USD' && x.cardId === card.id)).toBe(true);
 
     // Alquiler manual: queda pendiente y se registra con otro monto.
@@ -132,12 +134,12 @@ describeDb('Funciones nuevas contra MySQL', () => {
     const skipped = (await api.post(`/api/recurring/${rent.id}/skip`)).body;
     expect(skipped.nextDate).toBe(addMonthsToDate(t, 2));
 
-    // Con fecha de fin pasada se termina.
+    // Con fecha de fin pasada nace terminado y no carga nada para atrás.
     const old = (await api.post('/api/recurring', {
       description: 'Gimnasio', amount: 20000, accountId: bank.id, nextDate: addMonthsToDate(t, -3), endDate: addMonthsToDate(t, -2),
     })).body;
     expect(old.active).toBe(false);
-    expect(await prisma.transaction.count({ where: { recurringId: old.id } })).toBe(2);
+    expect(await prisma.transaction.count({ where: { recurringId: old.id } })).toBe(0);
 
     // Un ingreso fijo no puede ir a la tarjeta.
     expect((await api.post('/api/recurring', { kind: 'income', description: 'X', amount: 1, cardId: card.id, nextDate: t })).status).toBe(400);
@@ -259,6 +261,12 @@ describeDb('Funciones nuevas contra MySQL', () => {
     expect(t.amount).toBe(1990);
     expect(t.originalAmount).toBe(1.99);
     expect(t.originalCurrency).toBe('USD');
+    // Un gasto en pesos se puede pasar a precio en dólares (y volver).
+    const plain = (await api.post('/api/transactions', { kind: 'expense', accountId: acc.id, amount: 1.99, description: 'Google viejo' })).body[0];
+    const usd = (await api.patch(`/api/transactions/${plain.id}`, { originalCurrency: 'USD', originalAmount: 1.99, amount: 1990 })).body;
+    expect(usd).toMatchObject({ amount: 1990, currency: 'ARS', originalAmount: 1.99, originalCurrency: 'USD' });
+    const back = (await api.patch(`/api/transactions/${plain.id}`, { originalCurrency: null, amount: 2000 })).body;
+    expect(back).toMatchObject({ amount: 2000, originalAmount: null, originalCurrency: null });
     const mep = (await api.get('/api/rates/mep')).body;
     expect(mep).toEqual({ rate: 1000, source: 'manual', updatedAt: null });
     await api.del(`/api/recurring/${r.id}`);

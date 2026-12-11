@@ -36,6 +36,8 @@ const updateTransactionSchema = Joi.object({
   amount: money().positive().label('El monto'),
   toAmount: money().positive().label('El monto acreditado'),
   originalAmount: money().positive().label('El precio original'),
+  // Cambiar la moneda del precio de un gasto o ingreso de cuenta (null: sin precio en otra moneda).
+  originalCurrency: currency().allow(null).label('La moneda del precio'),
   note: Joi.string().max(2000).allow('', null).label('La nota'),
   categoryId: id().allow(null, '').label('La categoría'),
   statementMonth: month().label('El resumen'),

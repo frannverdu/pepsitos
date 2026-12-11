@@ -222,7 +222,13 @@ async function save() {
             if (Boolean(f.adjustment) !== Boolean(props.transaction.adjustment)) body.adjustment = Boolean(f.adjustment);
             if (isAdjustment.value) body.categoryId = null;
             if (crossCurrency.value) body.toAmount = f.toAmount;
-            if (props.transaction.originalCurrency) Object.assign(body, { amount: f.charged, originalAmount: f.amount });
+            if (account.value && (f.kind === 'expense' || f.kind === 'income')) {
+                // En cuenta se puede cambiar la moneda del precio (ej. pasar a US$ un gasto fijo).
+                const was = props.transaction.originalCurrency ?? null;
+                const now = converting.value ? currency.value : null;
+                if (now) Object.assign(body, { amount: f.charged, originalAmount: f.amount });
+                if (now !== was) body.originalCurrency = now;
+            } else if (props.transaction.originalCurrency) Object.assign(body, { amount: f.charged, originalAmount: f.amount });
             if (card.value && f.statementMonth !== props.transaction.statementMonth) body.statementMonth = f.statementMonth;
             await apiService.updateTransaction(props.transaction.id, body, isGroup.value && groupScope.value ? 'group' : 'one');
         } else {
@@ -286,7 +292,7 @@ function remove() {
                 </div>
                 <div class="flex flex-col gap-2">
                     <label for="tx-currency">Moneda</label>
-                    <Select v-if="(card || (account && form.kind !== 'transfer')) && !editing" inputId="tx-currency" v-model="form.currency" :options="currencyOptions" :placeholder="card?.currency ?? account?.currency" fluid />
+                    <Select v-if="(card && !editing) || (account && form.kind !== 'transfer' && form.kind !== 'card_payment')" inputId="tx-currency" v-model="form.currency" :options="currencyOptions" :placeholder="card?.currency ?? account?.currency" fluid />
                     <InputText v-else id="tx-currency" :modelValue="currency" disabled fluid />
                 </div>
             </div>

@@ -2,7 +2,8 @@
 import { money } from '@/utils/format';
 import { computed } from 'vue';
 
-// Monto con signo según el tipo; si se pagó en otra moneda, abajo el precio original. `accountId`: desde qué cuenta se mira una transferencia.
+// Monto con signo según el tipo; si el precio era en otra moneda (ej. US$ 10 pagados en
+// pesos) se muestra el precio y abajo lo que se cobró. `accountId`: desde qué cuenta se mira una transferencia.
 const props = defineProps({ tx: { type: Object, required: true }, accountId: { type: String, default: null } });
 
 const view = computed(() => {
@@ -19,8 +20,8 @@ const view = computed(() => {
 
 <template>
     <span v-if="tx.originalCurrency" class="inline-flex flex-col items-end leading-tight">
-        <span class="amount font-semibold" :class="view.cls">{{ view.sign }}{{ money(view.amount, view.cur) }}</span>
-        <small class="amount text-muted-color font-normal" :title="`Precio: ${money(tx.originalAmount, tx.originalCurrency)}`">{{ money(tx.originalAmount, tx.originalCurrency) }}</small>
+        <span class="amount font-semibold" :class="view.cls">{{ view.sign }}{{ money(tx.originalAmount, tx.originalCurrency) }}</span>
+        <small class="amount text-muted-color font-normal" :title="`Se cobró ${money(view.amount, view.cur)}`">{{ money(view.amount, view.cur) }}</small>
     </span>
     <span v-else class="amount font-semibold" :class="view.cls">{{ view.sign }}{{ money(view.amount, view.cur) }}</span>
 </template>
