@@ -13,7 +13,8 @@ import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 // Alta y edición de gastos, ingresos y transferencias.
-// `transaction`: el movimiento a editar. `defaults`: { cardId, accountId, kind } para el alta.
+// `transaction`: el movimiento a editar. `defaults`: { cardId, accountId, kind, refund } para el alta
+// (refund: devolución en esa tarjeta; se abre desde la tarjeta o el resumen).
 const props = defineProps({
     transaction: { type: Object, default: null },
     defaults: { type: Object, default: () => ({}) }
@@ -94,7 +95,7 @@ function reset() {
         installments: 1,
         statementMonth: null,
         // En tarjeta no hay ingresos: lo que entra es una devolución (resta en el resumen).
-        refund: false,
+        refund: Boolean(d.refund && d.cardId),
         // Ajuste: mueve el saldo pero no cuenta como gasto ni ingreso.
         adjustment: false
     };
@@ -154,6 +155,8 @@ const sourceOptions = computed(() => {
     // A una tarjeta no le entra plata: el ingreso va a una cuenta (la devolución se carga como gasto → devolución).
     if (form.value.kind === 'income' && !(editing.value && t?.cardId)) return [{ label: 'Cuentas', items: accounts }];
     const cards = catalog.cards.filter((c) => keep(c, t?.cardId)).map((c) => ({ label: c.name, value: `card:${c.id}`, card: true }));
+    // Una devolución es siempre en una tarjeta.
+    if (form.value.refund && !editing.value) return [{ label: 'Tarjetas', items: cards }];
     return [...(cards.length ? [{ label: 'Tarjetas', items: cards }] : []), { label: 'Cuentas', items: accounts }];
 });
 const toAccountOptions = computed(() =>
@@ -161,6 +164,26 @@ const toAccountOptions = computed(() =>
 );
 const categoryKind = computed(() => (form.value.kind === 'income' ? 'income' : 'expense'));
 const isRefund = computed(() => Boolean(card.value) && Boolean(form.value.refund));
+// Fechas rápidas: hoy, ayer y anteayer; cualquier otra se elige del calendario.
+const dayStr = (d) => (d ? toDateStr(d) : '');
+const sameDay = (a, b) => dayStr(a) === dayStr(b);
+const quickDates = computed(() => {
+    void visible.value; // se recalcula al abrir (por si cambió el día)
+    return ['Hoy', 'Ayer', 'Anteayer'].map((label, i) => {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() - i);
+        return { label, date: d };
+    });
+});
+const quickDate = computed(() => quickDates.value.some((q) => sameDay(q.date, form.value.date)));
+// La nota y el ajuste se usan poco: la nota se abre con un toque.
+const noteOpen = ref(false);
+const showNote = computed(() => noteOpen.value || Boolean(form.value.note));
+const canAdjust = computed(() => form.value.kind !== 'transfer' && !isRefund.value && !(editing.value && isGroup.value));
+const amountLabel = computed(() =>
+    converting.value ? 'Precio' : isRefund.value ? 'Te devolvieron' : card.value && form.value.kind === 'expense' && !editing.value ? 'Monto total' : form.value.kind === 'income' ? 'Cuánto entró' : 'Monto'
+);
 const isAdjustment = computed(() => (form.value.kind === 'expense' || form.value.kind === 'income') && Boolean(form.value.adjustment) && !isRefund.value);
 // Categoría automática y último precio (solo al cargar uno nuevo).
 const autoCat = useAutoCategory(form, categoryKind, { enabled: () => !editing.value && form.value.kind !== 'transfer' });
@@ -283,6 +306,7 @@ function remove() {
 // Al abrir (también si se monta ya abierto, como los diálogos que se cargan al usarlos).
 watch(visible, (v) => {
     if (!v) return;
+    noteOpen.value = false;
     reset();
     autoCat.reset();
     chargedTouched.value = Boolean(props.transaction?.originalCurrency);
@@ -291,7 +315,7 @@ watch(visible, (v) => {
 </script>
 
 <template>
-    <Dialog v-model:visible="visible" modal :header="fromLoan ? 'Préstamo' : editing ? (isRefund ? 'Editar devolución' : 'Editar movimiento') : 'Nuevo movimiento'" class="w-full max-w-lg" :breakpoints="{ '575px': '100vw' }">
+    <Dialog v-model:visible="visible" modal :header="fromLoan ? 'Préstamo' : editing ? (isRefund ? 'Editar devolución' : 'Editar movimiento') : isRefund ? `Devolución en ${card.name}` : 'Nuevo movimiento'" class="w-full max-w-lg" :breakpoints="{ '575px': '100vw' }">
         <div v-if="fromLoan" class="flex flex-col gap-4">
             <div class="flex items-center gap-3">
                 <span class="flex items-center justify-center w-10 h-10 rounded-full bg-emphasis shrink-0"><i class="pi pi-users" /></span>
@@ -306,19 +330,23 @@ watch(visible, (v) => {
                 <Button label="Ir a Préstamos" icon="pi pi-arrow-right" iconPos="right" @click="goToLoans" />
             </div>
         </div>
-        <form v-else class="flex flex-col gap-4" @submit.prevent="save">
-            <SelectButton v-if="!editing" v-model="form.kind" :options="KINDS" optionLabel="label" optionValue="value" :allowEmpty="false" fluid />
+        <form v-else class="flex flex-col gap-3.5 sm:gap-4" @submit.prevent="save">
+            <SelectButton v-if="!editing && !isRefund" v-model="form.kind" :options="KINDS" optionLabel="label" optionValue="value" :allowEmpty="false" fluid />
 
-            <div class="grid grid-cols-3 gap-3">
-                <div class="col-span-2 flex flex-col gap-2">
-                    <label for="tx-amount">{{ converting ? 'Precio' : card && form.kind === 'expense' && !editing ? 'Monto total' : 'Monto' }}</label>
-                    <AmountInput inputId="tx-amount" v-model="form.amount" :label="converting ? 'Precio' : 'Monto'" :currency="converting ? form.currency : currency" autofocus />
-                </div>
-                <div class="flex flex-col gap-2">
-                    <label for="tx-currency">Moneda</label>
-                    <Select v-if="(card && !editing) || (account && form.kind !== 'transfer' && form.kind !== 'card_payment')" inputId="tx-currency" v-model="form.currency" :options="currencyOptions" :placeholder="card?.currency ?? account?.currency" fluid />
-                    <InputText v-else id="tx-currency" :modelValue="currency" disabled fluid />
-                </div>
+            <div class="amount-hero">
+                <label for="tx-amount" class="text-sm text-muted-color">{{ amountLabel }}</label>
+                <AmountInput inputId="tx-amount" v-model="form.amount" :label="converting ? 'Precio' : 'Monto'" :currency="converting ? form.currency : currency" autofocus big />
+                <Select
+                    v-if="(card && !editing) || (account && form.kind !== 'transfer' && form.kind !== 'card_payment')"
+                    inputId="tx-currency"
+                    v-model="form.currency"
+                    :options="currencyOptions"
+                    :placeholder="card?.currency ?? account?.currency"
+                    size="small"
+                    aria-label="Moneda"
+                    class="cur-pill"
+                />
+                <span v-else class="text-sm text-muted-color font-medium">{{ currency }}</span>
             </div>
 
             <div class="flex flex-col gap-2">
@@ -358,14 +386,6 @@ watch(visible, (v) => {
                         </template>
                     </Select>
                 </div>
-                <label v-if="card && form.kind === 'expense' && !editing && !form.adjustment" class="refund-row">
-                    <Checkbox v-model="form.refund" binary inputId="tx-refund" />
-                    <span class="flex-1">
-                        <b class="block text-sm">Es una devolución</b>
-                        <small class="text-muted-color">Te devolvieron plata en la tarjeta: se resta del resumen.</small>
-                    </span>
-                    <i class="pi pi-replay text-muted-color" />
-                </label>
                 <div v-if="canPayLocal && !editing && !isRefund" class="flex flex-col gap-2">
                     <label>Te lo cobran</label>
                     <SelectButton v-model="form.payIn" :options="[{ label: `En ${currency}`, value: 'same' }, { label: `En ${card.currency}`, value: 'local' }]" optionLabel="label" optionValue="value" :allowEmpty="false" fluid />
@@ -389,29 +409,45 @@ watch(visible, (v) => {
                         <Select inputId="tx-statement" v-model="form.statementMonth" :options="statementOptions" optionLabel="label" optionValue="value" :placeholder="editing ? '' : 'Automático'" :showClear="!editing" fluid />
                     </div>
                 </div>
-                <label v-if="!isRefund && !(editing && isGroup)" class="refund-row" for="tx-adjust">
-                    <Checkbox v-model="form.adjustment" binary inputId="tx-adjust" />
-                    <span class="flex-1">
-                        <b class="block text-sm">Es un ajuste</b>
-                        <small class="text-muted-color">{{ form.kind === 'income' ? 'Suma al saldo pero no cuenta como ingreso (ej. plata que encontraste).' : 'Resta del saldo pero no cuenta como gasto (ej. plata que perdiste).' }}</small>
-                    </span>
-                    <i class="pi pi-sliders-h text-muted-color" />
-                </label>
                 <div v-if="!isRefund && !isAdjustment" class="flex flex-col gap-2">
                     <label for="tx-category" class="flex items-center gap-2">Categoría<span v-if="autoCat.auto.value" class="auto-tag"><i class="pi pi-sparkles" /> Elegida por la descripción</span></label>
                     <CategorySelect inputId="tx-category" v-model="form.categoryId" :kind="categoryKind" :keepId="transaction?.categoryId" />
                 </div>
             </template>
 
-            <div class="grid grid-cols-2 gap-3">
-                <div class="flex flex-col gap-2">
-                    <label for="tx-date">Fecha</label>
-                    <DatePicker inputId="tx-date" v-model="form.date" dateFormat="dd/mm/yy" showIcon iconDisplay="input" fluid />
+            <div class="flex flex-col gap-2">
+                <label for="tx-date">Fecha</label>
+                <div class="date-chips">
+                    <button v-for="q in quickDates" :key="q.label" type="button" class="date-chip" :class="{ on: sameDay(form.date, q.date) }" @click="form.date = q.date">{{ q.label }}</button>
+                    <DatePicker
+                        inputId="tx-date"
+                        :modelValue="quickDate ? null : form.date"
+                        dateFormat="dd/mm/yy"
+                        :manualInput="false"
+                        placeholder="Otra fecha"
+                        showIcon
+                        iconDisplay="input"
+                        class="date-other"
+                        :class="{ on: !quickDate }"
+                        @update:modelValue="(d) => d && (form.date = d)"
+                    />
                 </div>
-                <div class="flex flex-col gap-2">
-                    <label for="tx-note">Nota</label>
-                    <InputText id="tx-note" v-model="form.note" fluid />
-                </div>
+            </div>
+
+            <div v-if="showNote" class="flex flex-col gap-2">
+                <label for="tx-note">Nota</label>
+                <InputText id="tx-note" v-model="form.note" fluid />
+            </div>
+
+            <div v-if="(canAdjust || !showNote)" class="flex flex-col gap-3">
+                <label v-if="canAdjust" class="switch-row" for="tx-adjust">
+                    <span class="flex-1 min-w-0">
+                        <span class="block text-sm font-medium">Es un ajuste</span>
+                        <small class="text-muted-color">{{ form.kind === 'income' ? 'Suma al saldo sin contar como ingreso' : 'Resta del saldo sin contar como gasto' }}</small>
+                    </span>
+                    <ToggleSwitch v-model="form.adjustment" inputId="tx-adjust" />
+                </label>
+                <Button v-if="!showNote" label="Agregar nota" icon="pi pi-plus" text size="small" class="self-start -ml-2" @click="noteOpen = true" />
             </div>
 
             <div v-if="isGroup" class="flex items-start gap-2">
@@ -431,20 +467,64 @@ watch(visible, (v) => {
 </template>
 
 <style scoped>
-.refund-row {
+.amount-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0 0.1rem;
+}
+.amount-hero :deep(.amount-big) {
+    max-width: 18rem;
+}
+.cur-pill {
+    border-radius: 999px;
+    min-width: 5.5rem;
+}
+.date-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+.date-chip {
+    font: inherit;
+    font-size: 0.9rem;
+    padding: 0.45rem 0.95rem;
+    border-radius: 999px;
+    border: 1px solid var(--p-content-border-color);
+    background: transparent;
+    color: var(--p-text-color);
+    cursor: pointer;
+    transition:
+        background 0.15s,
+        border-color 0.15s,
+        color 0.15s;
+}
+.date-chip.on {
+    background: var(--p-primary-600);
+    border-color: var(--p-primary-600);
+    color: #fff;
+    font-weight: 600;
+}
+.date-other {
+    flex: 1;
+    min-width: 8.5rem;
+}
+.date-other :deep(.p-datepicker-input) {
+    border-radius: 999px;
+    padding-block: 0.45rem;
+    cursor: pointer;
+}
+.date-other.on :deep(.p-datepicker-input) {
+    border-color: var(--p-primary-color);
+    color: var(--p-primary-color);
+    font-weight: 600;
+}
+.switch-row {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.7rem 0.85rem;
-    border: 1px solid var(--p-content-border-color);
-    border-radius: 0.9rem;
     cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease;
-}
-.refund-row:has(:checked),
-.refund-row:has([data-p-checked='true']) {
-    border-color: color-mix(in srgb, #10b981 45%, transparent);
-    background: color-mix(in srgb, #10b981 8%, transparent);
 }
 .convert-box {
     display: flex;

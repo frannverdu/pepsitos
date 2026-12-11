@@ -389,7 +389,8 @@ body {
    formularios largos quedan pegados abajo mientras se desplaza el contenido. */
 .p-dialog-content form > div:last-child:has(> button[type='submit']) {
     position: sticky;
-    bottom: 0;
+    /* El área que desplaza tiene padding abajo: sin esto quedaría un hueco por donde se ve el contenido. */
+    bottom: -1.125rem;
     z-index: 1;
     margin: 0 -1.125rem -1.125rem;
     padding: 0.75rem 1.125rem 1.125rem;

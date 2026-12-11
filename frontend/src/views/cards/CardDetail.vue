@@ -33,6 +33,13 @@ watch([() => route.params.id, () => catalog.version], load, { immediate: true })
 
 watch(card, (c) => (pageTitle.value = c?.name ?? null), { immediate: true });
 
+// Gasto o devolución en esta tarjeta (las devoluciones se cargan solo desde acá o el resumen).
+const addRefund = ref(false);
+function openAdd(refund) {
+    addRefund.value = refund;
+    addDialog.value = true;
+}
+
 const usage = computed(() => (card.value?.creditLimit ? Math.min(100, Math.max(0, Math.round((card.value.used / card.value.creditLimit) * 100))) : 0));
 </script>
 
@@ -41,7 +48,8 @@ const usage = computed(() => (card.value?.creditLimit ? Math.min(100, Math.max(0
         <div class="flex items-center gap-2 flex-wrap">
             <span class="flex-1" />
             <Button label="Editar" icon="pi pi-pencil" severity="secondary" outlined @click="editDialog = true" />
-            <Button label="Nuevo gasto" icon="pi pi-plus" @click="addDialog = true" />
+            <Button label="Devolución" icon="pi pi-replay" severity="secondary" outlined @click="openAdd(true)" />
+            <Button label="Nuevo gasto" icon="pi pi-plus" @click="openAdd(false)" />
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-[minmax(0,22rem)_1fr] gap-4 items-stretch">
@@ -84,7 +92,7 @@ const usage = computed(() => (card.value?.creditLimit ? Math.min(100, Math.max(0
         </Card>
 
         <CardFormDialog v-model:visible="editDialog" :card="card" />
-        <TransactionFormDialog v-model:visible="addDialog" :defaults="{ cardId: card.id }" />
+        <TransactionFormDialog v-model:visible="addDialog" :defaults="{ cardId: card.id, refund: addRefund }" />
     </div>
     <Message v-else severity="warn">Tarjeta no encontrada.</Message>
 </template>

@@ -35,6 +35,11 @@ watch([() => route.params.id, () => route.params.month, () => catalog.version], 
 
 const totals = computed(() => Object.entries(st.value?.totals ?? {}).map(([currency, t]) => ({ currency, ...t })));
 watch(st, (s) => (pageTitle.value = s?.card.name ?? null), { immediate: true });
+const addRefund = ref(false);
+function openAdd(refund) {
+    addRefund.value = refund;
+    dialogs.value.add = true;
+}
 const go = (n) => router.push(`/tarjetas/${route.params.id}/${addMonths(route.params.month, n)}`);
 
 function edit(t) {
@@ -94,7 +99,8 @@ function removePayment(p) {
             </template>
             <template #footer>
                 <div class="flex gap-2 flex-wrap">
-                    <Button label="Agregar gasto" icon="pi pi-plus" severity="secondary" outlined @click="dialogs.add = true" />
+                    <Button label="Agregar gasto" icon="pi pi-plus" severity="secondary" outlined @click="openAdd(false)" />
+                    <Button label="Devolución" icon="pi pi-replay" severity="secondary" outlined @click="openAdd(true)" />
                     <Button label="Registrar pago" icon="pi pi-dollar" @click="dialogs.pay = true" />
                 </div>
             </template>
@@ -150,7 +156,7 @@ function removePayment(p) {
         </Card>
 
         <TransactionFormDialog v-model:visible="dialogs.tx" :transaction="editing" />
-        <TransactionFormDialog v-model:visible="dialogs.add" :defaults="{ cardId: st.card.id }" />
+        <TransactionFormDialog v-model:visible="dialogs.add" :defaults="{ cardId: st.card.id, refund: addRefund }" />
         <CardPaymentDialog v-model:visible="dialogs.pay" :statement="st" />
         <StatementDatesDialog v-model:visible="dialogs.dates" :statement="st" />
     </div>
