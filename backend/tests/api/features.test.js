@@ -179,8 +179,9 @@ describeDb('Funciones nuevas contra MySQL', () => {
     expect(ov.byType[0].type).toBe('crypto');
     expect(ov.history[ov.history.length - 1].total).toBe(700000);
     const after = (await api.get('/api/summary')).body;
-    expect(after.investments).toBe(700000);
-    expect(Math.round(after.netWorth - before.netWorth)).toBe(700000);
+    // El patrimonio no se suma al saldo del resumen: se ve solo en su pantalla.
+    expect(after.investments).toBeUndefined();
+    expect(after.netWorth).toBe(before.netWorth);
     expect((await api.post('/api/assets', { name: 'X', type: 'other' })).status).toBe(400);
   });
 

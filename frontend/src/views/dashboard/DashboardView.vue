@@ -121,8 +121,8 @@ const hero = computed(() => {
     return {
         netWorth: d.netWorth,
         fmt: (v) => money(v, base),
-        hint: `Cuentas ${money(d.assets, base)}${d.investments ? ` + inversiones ${money(d.investments, base)}` : ''} − tarjetas ${money(d.cardDebt, base)}`,
-        to: d.investments ? '/patrimonio' : null,
+        hint: `Cuentas ${money(d.assets, base)} − tarjetas ${money(d.cardDebt, base)}`,
+        to: null,
         stats: [
             { label: 'Ingresos', value: d.income, icon: 'pi pi-arrow-down-left' },
             { label: 'Gastos', value: d.expense, icon: 'pi pi-arrow-up-right' },

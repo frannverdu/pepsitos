@@ -226,10 +226,4 @@ async function overview(prisma, user, months = 12, display = null) {
   };
 }
 
-// Total actual en moneda principal (para el patrimonio neto del resumen).
-async function totalIn(prisma, userId, convert) {
-  const rows = await prisma.asset.findMany({ where: { userId, archived: false }, select: { value: true, currency: true } });
-  return rows.reduce((s, a) => s + convert(toNumber(a.value), a.currency), 0);
-}
-
-module.exports = { TYPES, list, get, create, update, remove, removeValuation, overview, totalIn };
+module.exports = { TYPES, list, get, create, update, remove, removeValuation, overview };

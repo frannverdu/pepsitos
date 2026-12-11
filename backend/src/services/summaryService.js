@@ -80,14 +80,13 @@ async function monthly(prisma, user, month = monthOf(today())) {
   const cardDebt = Object.entries(debt).reduce((s, [cur, v]) => s + convert(v, cur), 0);
 
   const assets = accounts.reduce((s, a) => s + a.balanceBase, 0);
-  const investments = await require('./assetService').totalIn(prisma, user.id, convert);
   return {
     month,
     baseCurrency: base,
     assets: round2(assets),
     cardDebt: round2(cardDebt),
-    investments: round2(investments),
-    netWorth: round2(assets + investments - cardDebt),
+    // El patrimonio (inversiones y bienes) se ve solo en su pantalla, no en el saldo.
+    netWorth: round2(assets - cardDebt),
     income: round2(income),
     expense: round2(expense),
     byCategory: [...byCategory.values()]
