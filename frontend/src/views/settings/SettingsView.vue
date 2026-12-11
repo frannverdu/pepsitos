@@ -5,12 +5,11 @@ import ShortcutTab from './ShortcutTab.vue';
 import UsersTab from './UsersTab.vue';
 import { useGuide } from '@/service/guide';
 import { usePrefs } from '@/service/prefs';
-import { useRates } from '@/service/rates';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
 import { signOut } from '@/service/session';
 import { useCatalog } from '@/service/catalog';
-import { CURRENCIES, shortDate, toDateStr } from '@/utils/format';
+import { CURRENCIES } from '@/utils/format';
 import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -27,7 +26,7 @@ const toast = useToast();
 const { user, setUser, setAuth } = useAuthStore();
 const { reload } = useCatalog();
 
-const tab = ref(route.query.tab ?? 'general');
+const tab = ref(route.query.tab && route.query.tab !== 'rates' ? route.query.tab : 'general');
 
 // General
 const baseCurrency = ref(user.value?.baseCurrency ?? 'ARS');
@@ -45,30 +44,6 @@ async function exportCsv() {
 }
 
 // Cotizaciones
-const rates = ref([]);
-const rateForm = ref({ currency: 'USD', date: new Date(), rate: null });
-const rateCurrencies = computed(() => CURRENCIES.filter((c) => c !== baseCurrency.value));
-async function loadRates() {
-    rates.value = await apiService.getRates();
-}
-async function saveRate() {
-    if (!rateForm.value.rate) return toast.add({ severity: 'warn', summary: 'Ingresá la cotización', life: 2500 });
-    try {
-        await apiService.saveRate({ currency: rateForm.value.currency, date: toDateStr(rateForm.value.date), rate: rateForm.value.rate });
-        useRates().invalidate();
-        rateForm.value.rate = null;
-        await loadRates();
-        await reload();
-    } catch (err) {
-        toast.add({ severity: 'error', summary: err.message, life: 3000 });
-    }
-}
-async function deleteRate(r) {
-    await apiService.deleteRate(r.id);
-    useRates().invalidate();
-    await loadRates();
-    await reload();
-}
 
 // Contraseña
 const pass = ref({ current: '', password: '', repeat: '' });
@@ -99,7 +74,6 @@ async function deleteAccount() {
     }
 }
 
-onMounted(loadRates);
 watch(baseCurrency, (v, old) => old && v !== old && saveBase(v));
 </script>
 
@@ -110,7 +84,6 @@ watch(baseCurrency, (v, old) => old && v !== old && saveBase(v));
                 <TabList>
                     <Tab value="general"><i class="pi pi-sliders-h mr-2" />General</Tab>
                     <Tab value="categories"><i class="pi pi-tags mr-2" />Categorías</Tab>
-                    <Tab value="rates"><i class="pi pi-dollar mr-2" />Cotizaciones</Tab>
                     <Tab value="notifications"><i class="pi pi-bell mr-2" />Avisos</Tab>
                     <Tab value="shortcut"><i class="pi pi-bolt mr-2" />Acceso rápido</Tab>
                     <Tab v-if="user?.isAdmin" value="users"><i class="pi pi-users mr-2" />Usuarios</Tab>
@@ -161,37 +134,6 @@ watch(baseCurrency, (v, old) => old && v !== old && saveBase(v));
                         <CategoriesTab />
                     </TabPanel>
 
-                    <TabPanel value="rates">
-                        <p class="text-muted-color mt-0">
-                            Sirven para sumar en {{ baseCurrency }} lo que está en otras monedas. Para cada movimiento se usa la última cotización cargada hasta su fecha.
-                        </p>
-                        <form class="flex flex-wrap items-end gap-3 mb-4" @submit.prevent="saveRate">
-                            <div class="flex flex-col gap-2 w-28">
-                                <label for="rate-cur">Moneda</label>
-                                <Select inputId="rate-cur" v-model="rateForm.currency" :options="rateCurrencies" fluid />
-                            </div>
-                            <div class="flex flex-col gap-2 w-40">
-                                <label for="rate-date">Fecha</label>
-                                <DatePicker inputId="rate-date" v-model="rateForm.date" dateFormat="dd/mm/yy" fluid />
-                            </div>
-                            <div class="flex flex-col gap-2 w-44">
-                                <label for="rate-value">1 {{ rateForm.currency }} = ? {{ baseCurrency }}</label>
-                                <InputNumber inputId="rate-value" v-model="rateForm.rate" mode="decimal" locale="es-AR" :maxFractionDigits="4" :min="0" placeholder="Ej: 1200" fluid />
-                            </div>
-                            <Button type="submit" label="Guardar" icon="pi pi-check" />
-                        </form>
-                        <DataTable :value="rates" dataKey="id" size="small" paginator :rows="15" :alwaysShowPaginator="false">
-                            <template #empty><div class="text-muted-color py-4">Todavía no cargaste cotizaciones.</div></template>
-                            <Column header="Fecha"><template #body="{ data }">{{ shortDate(data.date) }}</template></Column>
-                            <Column field="currency" header="Moneda" />
-                            <Column header="Cotización" headerClass="text-right" bodyClass="text-right amount" :pt="{ columnHeaderContent: { class: 'justify-end' } }">
-                                <template #body="{ data }">{{ data.rate.toLocaleString('es-AR') }} {{ baseCurrency }}</template>
-                            </Column>
-                            <Column headerClass="w-12">
-                                <template #body="{ data }"><Button icon="pi pi-trash" text rounded severity="danger" aria-label="Borrar" @click="deleteRate(data)" /></template>
-                            </Column>
-                        </DataTable>
-                    </TabPanel>
                     <TabPanel value="notifications">
                         <NotificationsTab />
                     </TabPanel>

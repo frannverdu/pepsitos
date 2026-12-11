@@ -182,7 +182,7 @@ function remove() {
                     <template #option="{ option }"><i :class="option.card ? 'pi pi-credit-card' : 'pi pi-wallet'" class="mr-2 text-muted-color" />{{ option.label }}</template>
                 </Select>
                 <small v-if="card" class="text-muted-color">Ideal para suscripciones en dólares: se cargan en la moneda que elijas.</small>
-                <small v-if="converts" class="text-muted-color"><i class="pi pi-sync text-xs mr-1" />Se descuenta en {{ account.currency }} con el dólar MEP del día en que se carga (o tu cotización si no se puede traer).</small>
+                <small v-if="converts" class="text-muted-color"><i class="pi pi-sync text-xs mr-1" />Se descuenta en {{ account.currency }} con el dólar MEP del día en que se carga.</small>
                 </div>
 
             <div class="flex flex-col gap-2">

@@ -347,7 +347,7 @@ function another() {
                     <div v-if="converting" class="charged-box">
                         <label for="q-charged" class="text-sm text-muted-color">{{ kind === 'income' || isRefund ? 'Te acreditaron' : 'Te cobraron' }} en {{ chargeCurrency }}</label>
                         <AmountInput inputId="q-charged" v-model="form.charged" label="Te cobraron" :currency="chargeCurrency" @input="chargedTouched = true" />
-                        <small v-if="!chargedTouched && factor && form.charged" class="text-muted-color">Calculado con tu última cotización. Cambialo si te cobraron otro valor.</small>
+                        <small v-if="!chargedTouched && factor && form.charged" class="text-muted-color">Calculado con el dólar MEP. Cambialo si te cobraron otro valor.</small>
                     </div>
                 </div>
 

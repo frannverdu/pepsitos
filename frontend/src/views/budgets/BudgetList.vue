@@ -154,8 +154,7 @@ async function createSuggested() {
         </div>
         <Message v-if="error" severity="error">{{ error }}</Message>
         <Message v-if="data?.missingRates.length" severity="warn">
-            Falta la cotización de {{ data.missingRates.join(', ') }}: esos gastos no se suman.
-            <router-link to="/ajustes?tab=rates" class="font-semibold">Cargar cotización</router-link>
+            No se pudo obtener la cotización de {{ data.missingRates.join(', ') }}: esos gastos no se suman por ahora.
         </Message>
 
         <div v-if="!data && !error" class="grid grid-cols-1 md:grid-cols-2 gap-4"><Skeleton v-for="i in 4" :key="i" height="8rem" /></div>

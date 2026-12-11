@@ -1,6 +1,6 @@
 # Pepsitos
 
-App personal de gastos al estilo Mobills: cuentas en varias monedas, tarjetas de crédito con resúmenes, cuotas y cotizaciones. Es una web instalable (PWA), así que se usa desde el navegador y se agrega a la pantalla de inicio del celular.
+App personal de gastos al estilo Mobills: cuentas en varias monedas, tarjetas de crédito con resúmenes, cuotas y el dólar MEP automático. Es una web instalable (PWA), así que se usa desde el navegador y se agrega a la pantalla de inicio del celular.
 
 - **Backend**: Node.js + Express 5 + Prisma 6.19.3 + **MySQL**, validación con Joi y login con JWT.
 - **Frontend**: Vue 3 + Vite + **PrimeVue 5** con su tema por defecto (Aura), Tailwind 4 y ApexCharts.
@@ -18,7 +18,7 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
   - **Fechas reales**: si el banco corre el cierre de un mes, se cargan las fechas reales y las compras se reacomodan.
   - Estado de cada resumen: próximo, abierto, a pagar, vencido o pagado.
 - **Transferencias** entre cuentas, también con cambio de moneda (por ejemplo, comprar dólares).
-- **Resumen mensual**: saldo, ingresos, gastos y gastos por categoría (con el detalle de cada subcategoría), todo convertido a la moneda principal con las cotizaciones que cargues.
+- **Resumen mensual**: saldo, ingresos, gastos y gastos por categoría (con el detalle de cada subcategoría), todo convertido a la moneda principal. Entre pesos y dólares se usa el dólar MEP de cada fecha, que se trae solo (dolarapi.com y argentinadatos.com): no hace falta cargar cotizaciones.
 - **Categorías y subcategorías** (Comida › Supermercado, Transporte › Seguro del auto). Las iniciales ya vienen armadas y se pueden editar. También se crean sin salir del gasto o ingreso: "＋ Nueva" en la carga rápida o "Crear …" al final del selector de categoría.
 - **Ajustes**: marcá "Es un ajuste" en un gasto o ingreso (ej. plata que perdiste o encontraste): mueve el saldo de la cuenta pero no cuenta como gasto ni ingreso en el resumen, los reportes ni los presupuestos.
 - **Forma de pago recordada**: al cargar un gasto o ingreso se propone la cuenta o tarjeta del último que cargaste.
@@ -33,7 +33,7 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Avisos**: campanita con resúmenes por vencer y gastos fijos pendientes, y notificaciones push diarias en el celular.
 - **Importar el resumen de la tarjeta**: pegás el texto o subís el PDF; reconoce cuotas, dólares y devoluciones, sugiere la categoría según lo que cargaste antes y marca posibles duplicados. Con `ANTHROPIC_API_KEY` también lee fotos y PDF escaneados.
 - **Reportes**: ingresos, gastos y ahorro de los últimos meses, gastos por categoría mes a mes y comparación con el mes anterior y el promedio.
-- **Gastos en otra moneda pagados en pesos**: cargá el precio en dólares (por ejemplo US$ 10 de una suscripción) y cuánto te cobraron en pesos, tanto con una cuenta como con tarjeta (en un pago o en cuotas). Se descuenta en pesos y se ve el precio original. Te sugerimos lo cobrado con tu última cotización. Para pagar en pesos el saldo en dólares de un resumen usá "Pagar resumen".
+- **Gastos en otra moneda pagados en pesos**: cargá el precio en dólares (por ejemplo US$ 10 de una suscripción) y cuánto te cobraron en pesos, tanto con una cuenta como con tarjeta (en un pago o en cuotas). Se descuenta en pesos y se ve el precio original. Te sugerimos lo cobrado con el dólar MEP del día. Para pagar en pesos el saldo en dólares de un resumen usá "Pagar resumen".
 - **Lo que viene**: cuánto vas a pagar de tarjetas en los próximos 6 meses (resúmenes y cuotas), cuándo vence cada una y qué meses terminás de pagar compras en cuotas. Un par de días antes del cierre te avisamos lo que lleva el resumen.
 - **Emojis por categoría**: cada categoría tiene su emoji (las iniciales ya vienen con uno) y se ve en los movimientos, el resumen, los presupuestos y la carga rápida.
 - **Campos a la vista**: en el celular, el campo que estás completando se acomoda arriba del teclado y el menú de abajo se esconde mientras escribís.
@@ -46,7 +46,7 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Categoría automática**: mientras escribís la descripción la app elige la categoría (por lo que cargaste antes o, si es la primera vez, por comercios conocidos como Coto, Uber o Netflix). Si elegís otra a mano, se respeta.
 - **Cuánto subió**: al cargar un gasto que ya pagaste antes te muestra el último precio y cuánto cambió contra hace unos meses (con un botón para usarlo). En Reportes, la lista de gastos que se repiten ordenados por cuánto aumentaron.
 - **Tu mes**: un resumen por mes con estadísticas (gasto por día, días sin gastar, el gasto más grande, dónde más volviste, el día de la semana que más gastás...) y logros (ahorrar el 20%, gastar menos que el mes anterior, cumplir los presupuestos, días sin gastar, etc.). Los primeros 7 días de cada mes el inicio y la campanita te muestran los logros del mes que terminó.
-- **Patrimonio (beta)**: FCI, cripto, acciones, bonos, plazos fijos, inmuebles y vehículos, con historial de valores y ganancia sobre lo invertido. Cada bien se carga en pesos, dólares u otra moneda, y todo el patrimonio se puede ver en ARS o en USD con el dólar MEP del día (de dolarapi.com; la evolución usa el MEP de cada fecha, de argentinadatos.com). Si esas APIs no responden se usa tu cotización cargada. Se suma al saldo del resumen.
+- **Patrimonio (beta)**: FCI, cripto, acciones, bonos, plazos fijos, inmuebles y vehículos, con historial de valores y ganancia sobre lo invertido. Cada bien se carga en pesos, dólares u otra moneda, y todo el patrimonio se puede ver en ARS o en USD con el dólar MEP del día (de dolarapi.com; la evolución usa el MEP de cada fecha, de argentinadatos.com). Se suma al saldo del resumen.
 - **Varios usuarios**: cada uno con sus propios datos. El administrador los crea desde Ajustes.
 - Exportación a CSV, modo oscuro y una barra inferior pensada para el celular.
 

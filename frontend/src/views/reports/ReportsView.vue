@@ -130,8 +130,7 @@ const hasData = computed(() => data.value && data.value.series.some((s) => s.inc
         </div>
         <Message v-if="error" severity="error">{{ error }}</Message>
         <Message v-if="data?.missingRates.length" severity="warn">
-            Falta la cotización de {{ data.missingRates.join(', ') }}: esos montos no se suman.
-            <router-link to="/ajustes?tab=rates" class="font-semibold">Cargar cotización</router-link>
+            No se pudo obtener la cotización de {{ data.missingRates.join(', ') }}: esos montos no se suman por ahora.
         </Message>
 
         <div v-if="!data" class="flex flex-col gap-4"><Skeleton height="7rem" /><Skeleton height="20rem" /></div>

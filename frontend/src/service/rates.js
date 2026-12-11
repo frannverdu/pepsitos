@@ -1,12 +1,20 @@
 import { ref } from 'vue';
 import { apiService } from './api';
 
-// Cotizaciones cargadas por el usuario, para sugerir cuánto cobran en otra moneda.
+// Cotizaciones para sugerir cuánto cobran en otra moneda: el dólar MEP del día
+// (de una API pública) y, para otras monedas, las que haya cargado el usuario.
 const rates = ref(null);
+const mep = ref(null);
 let loading = null;
 
 function load() {
-    loading ??= apiService.getRates().then((r) => (rates.value = r)).catch(() => (rates.value = []));
+    loading ??= Promise.all([
+        apiService.getRates().catch(() => []),
+        apiService.getMep().catch(() => null)
+    ]).then(([r, m]) => {
+        mep.value = m;
+        rates.value = r;
+    });
     return loading;
 }
 
@@ -20,6 +28,11 @@ function rateOf(cur) {
 // cotización se toma como la principal.
 function factor(from, to) {
     if (from === to) return 1;
+    const dollar = (c) => c === 'USD' || c === 'USDT';
+    if (mep.value?.rate) {
+        if (dollar(from) && to === 'ARS') return mep.value.rate;
+        if (from === 'ARS' && dollar(to)) return 1 / mep.value.rate;
+    }
     const a = rateOf(from);
     const b = rateOf(to);
     if (!a && !b) return null;
@@ -31,4 +44,4 @@ function invalidate() {
     loading = null;
 }
 
-export const useRates = () => ({ rates, load, factor, invalidate });
+export const useRates = () => ({ rates, mep, load, factor, invalidate });

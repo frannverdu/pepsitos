@@ -164,8 +164,7 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
         </div>
         <Message v-if="error" severity="error">{{ error }}</Message>
         <Message v-if="data?.missingRates.length" severity="warn">
-            Falta la cotización de {{ data.missingRates.join(', ') }} a {{ data.baseCurrency }}: esos montos no se suman en los totales.
-            <router-link to="/ajustes?tab=rates" class="font-semibold">Cargar cotización</router-link>
+            No se pudo obtener la cotización de {{ data.missingRates.join(', ') }} a {{ data.baseCurrency }}: esos montos no se suman en los totales por ahora.
         </Message>
 
         <section v-if="hero" class="hero-card pop-in text-white" :class="{ 'cursor-pointer': hero.to }" @click="hero.to && router.push(hero.to)">

@@ -56,7 +56,7 @@ const mepText = computed(() => {
         const when = at && !Number.isNaN(at.getTime()) ? ` · ${at.toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : '';
         return `Dólar MEP ${rate}${when}`;
     }
-    return `Dólar ${rate} (tu cotización: no se pudo traer el MEP)`;
+    return `Dólar ${rate} (última cotización guardada: no se pudo traer el MEP)`;
 });
 // Valor de un bien en la moneda elegida, si es otra.
 const converted = (a) => (a.currency !== base.value && overview.value?.values?.[a.id] != null ? overview.value.values[a.id] : null);
@@ -185,15 +185,6 @@ async function removeValuation(v) {
                 <Tag value="Beta" class="mr-1" /> Inversiones y bienes: actualizá su valor cada tanto y se suman a tu patrimonio.
             </p>
             <div class="page-actions">
-                <SelectButton
-                    v-if="assets.length"
-                    :modelValue="base"
-                    :options="VIEW_CURRENCIES"
-                    :allowEmpty="false"
-                    aria-label="Ver en pesos o en dólares"
-                    class="view-cur"
-                    @update:modelValue="setView"
-                />
                 <Button label="Agregar" icon="pi pi-plus" @click="openNew" />
             </div>
         </div>
@@ -212,13 +203,23 @@ async function removeValuation(v) {
 
         <template v-else-if="overview">
             <Message v-if="overview.missingRates.length" severity="warn">
-                Falta la cotización de {{ overview.missingRates.join(', ') }}: esos valores no se suman.
-                <router-link to="/ajustes?tab=rates" class="font-semibold">Cargar cotización</router-link>
+                No se pudo obtener la cotización de {{ overview.missingRates.join(', ') }}: esos valores no se suman por ahora.
             </Message>
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 stagger">
                 <Card>
                     <template #content>
-                        <div class="text-muted-color text-sm">Total</div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-muted-color text-sm">Total en</span>
+                            <SelectButton
+                                :modelValue="base"
+                                :options="VIEW_CURRENCIES"
+                                :allowEmpty="false"
+                                aria-label="Ver en pesos o en dólares"
+                                size="small"
+                                class="view-cur"
+                                @update:modelValue="setView"
+                            />
+                        </div>
                         <div class="text-2xl font-semibold amount mt-1 transition-opacity" :class="{ 'opacity-50': switching }">{{ money(overview.total, base) }}</div>
                         <div v-if="mepText" class="text-xs text-muted-color mt-1 mep-line">{{ mepText }}</div>
                         <div v-if="overview.invested" class="text-sm mt-2" :class="overview.gain >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500'">

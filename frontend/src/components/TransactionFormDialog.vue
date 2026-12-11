@@ -345,7 +345,7 @@ function remove() {
                     <AmountInput inputId="tx-charged" v-model="form.charged" label="Te cobraron" :currency="chargeCurrency" @input="chargedTouched = true" />
                     <small class="text-muted-color">
                         <template v-if="shownRate">{{ money(form.amount, currency) }} a {{ shownRate }} · </template>
-                        Se descuenta en {{ chargeCurrency }}{{ !chargedTouched && factor ? ', calculado con tu última cotización' : '' }}
+                        Se descuenta en {{ chargeCurrency }}{{ !chargedTouched && factor ? ', calculado con el dólar MEP' : '' }}
                     </small>
                 </div>
                 <div v-if="card" class="grid grid-cols-2 gap-3">

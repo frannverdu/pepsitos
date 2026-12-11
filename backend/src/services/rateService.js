@@ -25,10 +25,13 @@ async function remove(prisma, userId, id) {
   await prisma.rate.delete({ where: { id } });
 }
 
-// Convierte montos a la moneda principal con la última cotización a la fecha
-// (o la primera posterior si no hay ninguna anterior). Las monedas sin
-// cotización quedan en `missing` y suman 0.
+// Convierte montos a la moneda principal. Entre pesos y dólares (y USDT, que
+// se toma como dólar) usa el dólar MEP de la API a cada fecha; si no hay, o
+// para otras monedas, la última cotización cargada a esa fecha (o la primera
+// posterior). Las monedas sin cotización quedan en `missing` y suman 0.
 async function converter(prisma, userId, baseCurrency) {
+  const mep = await mepService.rates();
+  const todayStr = today();
   const rows = await prisma.rate.findMany({ where: { userId }, orderBy: { date: 'asc' } });
   const byCur = new Map();
   for (const r of rows) {
@@ -37,9 +40,18 @@ async function converter(prisma, userId, baseCurrency) {
   }
   const missing = new Set();
 
-  function rateFor(currency, date) {
+  const dollar = (c) => c === 'USD' || c === 'USDT';
+  function rateFor(currency, date = todayStr) {
     if (currency === baseCurrency) return 1;
-    const list = byCur.get(currency);
+    if (baseCurrency === 'ARS' && dollar(currency)) {
+      const m = mep.rateAt(date, date === todayStr);
+      if (m) return m;
+    }
+    if (dollar(baseCurrency) && currency === 'ARS') {
+      const m = mep.rateAt(date, date === todayStr);
+      if (m) return 1 / m;
+    }
+    const list = byCur.get(currency) ?? (currency === 'USDT' ? byCur.get('USD') : undefined);
     if (!list) return null;
     let found = list[0].rate;
     for (const r of list) {
