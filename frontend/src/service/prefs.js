@@ -4,7 +4,9 @@ import { reactive, watch } from 'vue';
 const KEY = 'pepsitos_prefs';
 const DEFAULTS = {
     // Carga rápida con el teclado de la app (números grandes y + para sumar).
-    keypad: true
+    keypad: true,
+    // Moneda en la que se ve el patrimonio ('ARS' o 'USD'; null = la principal).
+    assetsCurrency: null
 };
 
 let saved = {};

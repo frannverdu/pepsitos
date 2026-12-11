@@ -2,6 +2,7 @@
 import Spot from '@/components/art/Spot.vue';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
+import { usePrefs } from '@/service/prefs';
 import { useDarkMode } from '@/layout/useDarkMode';
 import { ASSET_TYPES, assetType, CURRENCIES, money, monthName, shortDate, toDateStr } from '@/utils/format';
 import { useConfirm } from 'primevue/useconfirm';
@@ -15,20 +16,59 @@ const confirm = useConfirm();
 const { user } = useAuthStore();
 const { dark } = useDarkMode();
 
+const prefs = usePrefs();
+
 const assets = ref([]);
 const overview = ref(null);
 const loading = ref(true);
 async function load() {
-    loading.value = true;
+    loading.value = !overview.value;
     try {
-        [assets.value, overview.value] = await Promise.all([apiService.getAssets(), apiService.getAssetsOverview()]);
+        [assets.value, overview.value] = await Promise.all([apiService.getAssets(), apiService.getAssetsOverview(prefs.assetsCurrency)]);
     } finally {
         loading.value = false;
     }
 }
 onMounted(load);
 
-const base = computed(() => overview.value?.baseCurrency ?? 'ARS');
+// Ver todo en pesos o en dólares (con el dólar MEP).
+const VIEW_CURRENCIES = ['ARS', 'USD'];
+const base = computed(() => overview.value?.currency ?? overview.value?.baseCurrency ?? 'ARS');
+const switching = ref(false);
+async function setView(c) {
+    if (!c || c === base.value) return;
+    prefs.assetsCurrency = c;
+    switching.value = true;
+    try {
+        overview.value = await apiService.getAssetsOverview(c);
+    } catch (err) {
+        toast.add({ severity: 'error', summary: err.message, life: 3000 });
+    } finally {
+        switching.value = false;
+    }
+}
+const mepText = computed(() => {
+    const m = overview.value?.mep;
+    if (!m) return null;
+    const rate = money(m.rate, 'ARS');
+    if (m.source === 'api') {
+        const at = m.updatedAt ? new Date(m.updatedAt) : null;
+        const when = at && !Number.isNaN(at.getTime()) ? ` · ${at.toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : '';
+        return `Dólar MEP ${rate}${when}`;
+    }
+    return `Dólar ${rate} (tu cotización: no se pudo traer el MEP)`;
+});
+// Valor de un bien en la moneda elegida, si es otra.
+const converted = (a) => (a.currency !== base.value && overview.value?.values?.[a.id] != null ? overview.value.values[a.id] : null);
+
+// Moneda del bien: pesos, dólares u otra (cripto, euros...).
+const curMode = computed({
+    get: () => (['ARS', 'USD'].includes(dialog.value?.currency) ? dialog.value.currency : 'Otra'),
+    set: (v) => {
+        if (!v) return;
+        dialog.value.currency = v === 'Otra' ? (['ARS', 'USD'].includes(dialog.value.currency) ? 'USDT' : dialog.value.currency) : v;
+    }
+});
 const byType = computed(() => {
     const groups = new Map();
     for (const a of assets.value.filter((x) => !x.archived)) {
@@ -144,7 +184,18 @@ async function removeValuation(v) {
             <p class="text-muted-color m-0 flex-1 min-w-0 text-sm">
                 <Tag value="Beta" class="mr-1" /> Inversiones y bienes: actualizá su valor cada tanto y se suman a tu patrimonio.
             </p>
-            <div class="page-actions"><Button label="Agregar" icon="pi pi-plus" @click="openNew" /></div>
+            <div class="page-actions">
+                <SelectButton
+                    v-if="assets.length"
+                    :modelValue="base"
+                    :options="VIEW_CURRENCIES"
+                    :allowEmpty="false"
+                    aria-label="Ver en pesos o en dólares"
+                    class="view-cur"
+                    @update:modelValue="setView"
+                />
+                <Button label="Agregar" icon="pi pi-plus" @click="openNew" />
+            </div>
         </div>
 
         <div v-if="loading" class="grid grid-cols-1 lg:grid-cols-3 gap-4"><Skeleton v-for="i in 3" :key="i" height="12rem" /></div>
@@ -168,7 +219,8 @@ async function removeValuation(v) {
                 <Card>
                     <template #content>
                         <div class="text-muted-color text-sm">Total</div>
-                        <div class="text-2xl font-semibold amount mt-1">{{ money(overview.total, base) }}</div>
+                        <div class="text-2xl font-semibold amount mt-1 transition-opacity" :class="{ 'opacity-50': switching }">{{ money(overview.total, base) }}</div>
+                        <div v-if="mepText" class="text-xs text-muted-color mt-1 mep-line">{{ mepText }}</div>
                         <div v-if="overview.invested" class="text-sm mt-2" :class="overview.gain >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500'">
                             {{ overview.gain >= 0 ? '+' : '' }}{{ money(overview.gain, base) }} sobre lo invertido
                         </div>
@@ -202,6 +254,7 @@ async function removeValuation(v) {
                             </span>
                             <span class="text-right shrink-0">
                                 <span class="block amount font-semibold">{{ money(a.value, a.currency) }}</span>
+                                <span v-if="converted(a) !== null" class="block text-xs text-muted-color amount">≈ {{ money(converted(a), base) }}</span>
                                 <span v-if="a.gain !== null" class="block text-xs amount" :class="a.gain >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500'">
                                     {{ a.gain >= 0 ? '+' : '' }}{{ money(a.gain, a.currency) }} ({{ a.gainPct?.toLocaleString('es-AR') }}%)
                                 </span>
@@ -228,8 +281,9 @@ async function removeValuation(v) {
                     </Select>
                 </div>
                 <div class="flex flex-col gap-2">
-                    <label for="a-cur">Moneda</label>
-                    <Select inputId="a-cur" v-model="dialog.currency" :options="[...CURRENCIES, 'USDT', 'BTC']" editable fluid />
+                    <label id="a-cur-label" for="a-cur">Moneda</label>
+                    <SelectButton v-model="curMode" :options="['ARS', 'USD', 'Otra']" :allowEmpty="false" aria-labelledby="a-cur-label" class="cur-pick" />
+                    <Select v-if="curMode === 'Otra'" inputId="a-cur" v-model="dialog.currency" :options="[...CURRENCIES.filter((c) => c !== 'ARS' && c !== 'USD'), 'USDT', 'BTC']" editable fluid />
                 </div>
             </div>
             <div class="grid grid-cols-3 gap-3">
@@ -297,3 +351,16 @@ async function removeValuation(v) {
         </form>
     </Dialog>
 </template>
+
+<style scoped>
+.cur-pick {
+    display: flex;
+    width: 100%;
+}
+.cur-pick :deep(.p-togglebutton) {
+    flex: 1;
+}
+.view-cur :deep(.p-togglebutton) {
+    padding-inline: 0.75rem;
+}
+</style>

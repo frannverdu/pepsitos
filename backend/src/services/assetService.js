@@ -2,6 +2,7 @@ const AppError = require('../utils/AppError');
 const { toNumber } = require('../utils/money');
 const { addMonths, fromDate, lastDayOfMonth, monthOf, toDate, today } = require('../utils/dates');
 const rateService = require('./rateService');
+const mepService = require('./mepService');
 
 // Patrimonio (beta): inversiones y bienes que no son cuentas de todos los días.
 // Cada cambio de valor deja una valuación con fecha para ver la evolución.
@@ -121,33 +122,82 @@ async function removeValuation(prisma, userId, id, date) {
   return get(prisma, userId, id);
 }
 
-// Total del patrimonio en moneda principal, por tipo, y su evolución mensual
-// (último valor conocido de cada bien al cierre de cada mes).
-async function overview(prisma, user, months = 12) {
+// Total del patrimonio, por tipo, y su evolución mensual (último valor
+// conocido de cada bien al cierre de cada mes). Se puede ver en pesos o en
+// dólares (`display`): entre ARS y USD se usa el dólar MEP de una API pública
+// (el del día para los valores actuales, el de cada fecha para la evolución).
+// Si la API no responde se usa la cotización del dólar cargada por el usuario.
+async function overview(prisma, user, months = 12, display = null) {
   const base = user.baseCurrency;
-  const { convert, missing } = await rateService.converter(prisma, user.id, base);
+  const target = ['ARS', 'USD'].includes(display) ? display : base;
+  const { convert, rateFor, missing } = await rateService.converter(prisma, user.id, base);
+  const mep = await mepService.rates();
+  const todayStr = today();
+
+  // Pesos por dólar a una fecha: MEP, y si no hay, lo que cargó el usuario.
+  let mepSource = null;
+  function arsPerUsd(date) {
+    const m = mep.rateAt(date, date === todayStr);
+    if (m) {
+      mepSource = mepSource ?? 'api';
+      return m;
+    }
+    const manual = base === 'ARS' ? rateFor('USD', date) : base === 'USD' ? (rateFor('ARS', date) ? 1 / rateFor('ARS', date) : null) : null;
+    if (manual) mepSource = 'manual';
+    return manual;
+  }
+
+  const pesoDollar = (c) => c === 'ARS' || c === 'USD';
+  function toTarget(amount, currency, date = todayStr) {
+    if (!amount) return 0;
+    if (currency === target) return amount;
+    if (!pesoDollar(target) || !pesoDollar(base)) {
+      return convert(amount, currency, date);
+    }
+    // Primero a pesos, después a la moneda elegida.
+    let ars;
+    if (currency === 'ARS') ars = amount;
+    else {
+      const usd = currency === 'USD' ? amount : null;
+      if (usd === null && base === 'ARS') ars = convert(amount, currency, date);
+      else {
+        const inUsd = usd ?? convert(amount, currency, date); // base USD
+        if (!inUsd) return 0;
+        const r = arsPerUsd(date);
+        if (!r) { missing.add('USD'); return 0; }
+        ars = inUsd * r;
+      }
+    }
+    if (target === 'ARS') return round2(ars);
+    const r = arsPerUsd(date);
+    if (!r) { missing.add('USD'); return 0; }
+    return round2(ars / r);
+  }
+
   const assets = await prisma.asset.findMany({
     where: { userId: user.id, archived: false },
     include: { valuations: { orderBy: { date: 'asc' } } },
   });
   const byType = {};
+  const values = {};
   let total = 0;
   let invested = 0;
   let investedValue = 0;
   for (const a of assets) {
-    const v = convert(toNumber(a.value), a.currency);
+    const v = toTarget(toNumber(a.value), a.currency);
+    values[a.id] = v;
     total += v;
     byType[a.type] = (byType[a.type] ?? 0) + v;
     if (a.invested !== null) {
-      invested += convert(toNumber(a.invested), a.currency);
+      invested += toTarget(toNumber(a.invested), a.currency);
       investedValue += v;
     }
   }
-  const end = monthOf(today());
+  const end = monthOf(todayStr);
   const history = [];
   for (let i = months - 1; i >= 0; i--) {
     const m = addMonths(end, -i);
-    const cutoff = i === 0 ? today() : lastDayOfMonth(m);
+    const cutoff = i === 0 ? todayStr : lastDayOfMonth(m);
     let sum = 0;
     for (const a of assets) {
       let last = null;
@@ -155,17 +205,23 @@ async function overview(prisma, user, months = 12) {
         if (fromDate(v.date) > cutoff) break;
         last = v;
       }
-      if (last) sum += convert(toNumber(last.value), a.currency, cutoff);
+      if (last) sum += toTarget(toNumber(last.value), a.currency, cutoff);
     }
     history.push({ month: m, total: round2(sum) });
   }
+  const mepToday = pesoDollar(base) ? arsPerUsd(todayStr) : null;
   return {
     baseCurrency: base,
+    currency: target,
     total: round2(total),
     invested: round2(invested),
     gain: round2(investedValue - invested),
     byType: Object.entries(byType).map(([type, t]) => ({ type, total: round2(t) })).sort((a, b) => b.total - a.total),
     history,
+    values,
+    mep: mepToday
+      ? { rate: mepToday, source: mep.current ? 'api' : mepSource, updatedAt: mep.current?.updatedAt ?? null }
+      : null,
     missingRates: [...missing],
   };
 }

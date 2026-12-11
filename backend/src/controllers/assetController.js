@@ -3,7 +3,7 @@ const service = require('../services/assetService');
 
 module.exports = {
   list: async (req, res) => res.json(await service.list(prisma, req.user.id)),
-  overview: async (req, res) => res.json(await service.overview(prisma, req.user)),
+  overview: async (req, res) => res.json(await service.overview(prisma, req.user, 12, req.query.currency)),
   get: async (req, res) => res.json(await service.get(prisma, req.user.id, req.params.id)),
   create: async (req, res) => res.status(201).json(await service.create(prisma, req.user.id, req.valid)),
   update: async (req, res) => res.json(await service.update(prisma, req.user.id, req.params.id, req.valid)),

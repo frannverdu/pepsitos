@@ -184,6 +184,42 @@ describeDb('Funciones nuevas contra MySQL', () => {
     expect((await api.post('/api/assets', { name: 'X', type: 'other' })).status).toBe(400);
   });
 
+  test('patrimonio en pesos o dólares con el dólar MEP de la API', async () => {
+    const mepService = require('../../src/services/mepService');
+    const realFetch = global.fetch;
+    process.env.MEP_URL = 'https://mep.test/actual';
+    process.env.MEP_HISTORY_URL = 'https://mep.test/historia';
+    global.fetch = async (url) => ({
+      ok: true,
+      json: async () => (String(url).includes('historia')
+        ? [{ casa: 'bolsa', compra: 900, venta: 1100, fecha: '2020-01-01' }]
+        : { casa: 'bolsa', compra: 1190, venta: 1200, fechaActualizacion: '2026-12-11T15:00:00.000Z' }),
+    });
+    mepService.reset();
+    try {
+      const house = (await api.post('/api/assets', { name: 'Depto', type: 'real_estate', currency: 'ARS', value: 1200000 })).body;
+      const ars = (await api.get('/api/assets/overview?currency=ARS')).body;
+      expect(ars.currency).toBe('ARS');
+      expect(ars.mep).toEqual({ rate: 1200, source: 'api', updatedAt: '2026-12-11T15:00:00.000Z' });
+      // Bitcoin del test anterior: US$ 700 al MEP 1200 = 840.000 + depto 1.200.000.
+      expect(ars.total).toBe(2040000);
+      const usd = (await api.get('/api/assets/overview?currency=USD')).body;
+      expect(usd.currency).toBe('USD');
+      expect(usd.total).toBe(1700);
+      expect(usd.values[house.id]).toBe(1000);
+      expect(usd.history[usd.history.length - 1].total).toBe(1700);
+      // Si la API se cae se usa lo último que se trajo.
+      global.fetch = async () => { throw new Error('sin red'); };
+      expect((await api.get('/api/assets/overview?currency=USD')).body.total).toBe(1700);
+      await api.del(`/api/assets/${house.id}`);
+    } finally {
+      global.fetch = realFetch;
+      delete process.env.MEP_URL;
+      delete process.env.MEP_HISTORY_URL;
+      mepService.reset();
+    }
+  });
+
   test('reportes de evolución', async () => {
     const r = (await api.get('/api/reports/evolution?months=6')).body;
     expect(r.months.length).toBe(6);
