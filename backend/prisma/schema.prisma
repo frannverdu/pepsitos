@@ -254,16 +254,6 @@ model Asset {
   ticker     String?
   note       String?          @db.Text
   archived   Boolean          @default(false)
-  // Seguro (vehículos e inmuebles): compañía, cobertura, póliza, cuota, suma
-  // asegurada y vencimiento. La cuota puede tener un gasto fijo asociado.
-  insuranceCompany     String?   @db.VarChar(100)
-  insuranceCoverage    String?   @db.VarChar(60)
-  insurancePolicy      String?   @db.VarChar(60)
-  insuranceAmount      Decimal?  @db.Decimal(15, 2)
-  insuranceCurrency    String?   @db.VarChar(4)
-  insuredValue         Decimal?  @db.Decimal(15, 2)
-  insuranceExpiry      DateTime? @db.Date
-  insuranceRecurringId String?
   updatedAt  DateTime         @updatedAt
   createdAt  DateTime         @default(now())
   valuations AssetValuation[]

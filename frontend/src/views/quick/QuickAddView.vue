@@ -7,6 +7,7 @@ import CatDot from '@/components/CatDot.vue';
 import { usePrefs } from '@/service/prefs';
 import { evalExpr, hasOps, prettyExpr } from '@/utils/keypadExpr';
 import CategorySelect from '@/components/CategorySelect.vue';
+import NewCategoryDialog from '@/components/NewCategoryDialog.vue';
 import DescriptionInput from '@/components/DescriptionInput.vue';
 import PriceHint from '@/components/PriceHint.vue';
 import { useAutoCategory } from '@/service/autoCategory';
@@ -51,6 +52,8 @@ const sources = computed(() => [
     ...activeAccounts.value.map((a) => ({ key: `acc:${a.id}`, label: a.name, sub: a.currency, icon: 'pi pi-wallet', account: a }))
 ]);
 const source = computed(() => sources.value.find((s) => s.key === form.value.source) ?? null);
+const newCategory = ref(false);
+const isRefund = computed(() => Boolean(source.value?.card) && Boolean(form.value.refund));
 // Moneda del precio (se puede elegir) y moneda en que se cobra: la de la cuenta;
 // en tarjeta, la del precio o la de la tarjeta si la cobra en su moneda.
 const ownCurrency = computed(() => source.value?.card?.currency ?? source.value?.account?.currency ?? 'ARS');
@@ -105,6 +108,8 @@ function reset() {
         payIn: quick.value.last?.payIn ?? 'same',
         charged: null,
         installments: 1,
+        // En tarjeta: te devolvieron plata (se carga como devolución, resta del resumen).
+        refund: false,
         date: new Date()
     };
     otherCategory.value = false;
@@ -140,6 +145,7 @@ watch(
             form.value.currency = null;
             form.value.payIn = 'same';
             form.value.installments = 1;
+            form.value.refund = false;
         }
     }
 );
@@ -177,17 +183,17 @@ async function save() {
     if (converting.value && !f.charged) return (error.value = `Ingresá cuánto te cobraron en ${chargeCurrency.value}`);
     saving.value = true;
     try {
-        const body = { kind: kind.value, date: toDateStr(f.date), description: f.description, amount: f.amount };
-        if (f.categoryId) body.categoryId = f.categoryId;
+        const body = { kind: isRefund.value ? 'income' : kind.value, date: toDateStr(f.date), description: f.description, amount: f.amount };
+        if (f.categoryId && !isRefund.value) body.categoryId = f.categoryId;
         if (converting.value) Object.assign(body, { amount: f.charged, originalAmount: f.amount, originalCurrency: currency.value });
         if (source.value.card) {
             Object.assign(body, { cardId: source.value.card.id, currency: chargeCurrency.value });
-            if (f.installments > 1) body.installments = f.installments;
+            if (f.installments > 1 && !isRefund.value) body.installments = f.installments;
         } else {
             body.accountId = source.value.account.id;
         }
         await apiService.createTransaction(body);
-        saved.value = { amount: f.amount, currency: currency.value, charged: converting.value ? { amount: f.charged, currency: chargeCurrency.value } : null, description: f.description, category: categoryName.value, source: source.value.label, installments: f.installments };
+        saved.value = { amount: f.amount, currency: currency.value, charged: converting.value ? { amount: f.charged, currency: chargeCurrency.value } : null, description: f.description, category: isRefund.value ? null : categoryName.value, source: source.value.label, installments: isRefund.value ? 1 : f.installments, refund: isRefund.value };
         checkBudget(toast, body, catalog.categories);
         reload().catch(() => {});
         quick.value.last = { cardId: body.cardId ?? null, accountId: body.accountId ?? null, currency: form.value.currency, payIn: form.value.payIn };
@@ -227,7 +233,7 @@ function another() {
             <div v-else-if="saved" class="relative flex flex-col items-center text-center gap-3 pt-10">
                 <Confetti :count="22" />
                 <Spot name="check" class="pop" />
-                <div class="font-semibold text-lg -mb-2">¡Listo, cargado!</div>
+                <div class="font-semibold text-lg -mb-2">{{ saved.refund ? '¡Listo, devolución cargada!' : '¡Listo, cargado!' }}</div>
                 <div class="text-2xl font-semibold amount">{{ money(saved.amount, saved.currency) }}</div>
                 <div v-if="saved.charged" class="text-sm text-muted-color -mt-2">te cobraron {{ money(saved.charged.amount, saved.charged.currency) }}</div>
                 <div class="text-muted-color">
@@ -241,7 +247,7 @@ function another() {
 
             <form v-else class="flex flex-col gap-5" @submit.prevent="save">
                 <div ref="amountWrap" class="amount-box relative flex flex-col items-center gap-1">
-                    <label for="q-amount" class="text-sm text-muted-color">{{ kind === 'income' ? 'Cuánto entró' : 'Cuánto gastaste' }} ({{ currency }})</label>
+                    <label for="q-amount" class="text-sm text-muted-color">{{ kind === 'income' ? 'Cuánto entró' : isRefund ? 'Cuánto te devolvieron' : 'Cuánto gastaste' }} ({{ currency }})</label>
                     <button
                         type="button"
                         class="kb-toggle"
@@ -285,7 +291,7 @@ function another() {
                     <PriceHint :price="autoCat.price.value" :canUse="!form.amount" @use="(l) => (form.amount = l.amount)" />
                 </div>
 
-                <div class="flex flex-col gap-2">
+                <div v-if="!isRefund" class="flex flex-col gap-2">
                     <span class="text-sm text-muted-color flex items-center gap-2">
                         Categoría
                         <Transition name="fade"><span v-if="autoCat.auto.value" class="auto-tag"><i class="pi pi-sparkles" /> Elegida por la descripción</span></Transition>
@@ -305,12 +311,14 @@ function another() {
                         <button type="button" class="chip" :class="{ 'chip-on': otherCategory }" @click="otherCategory = !otherCategory">
                             <i class="pi pi-search text-xs" />{{ quick.categories.length ? 'Otra' : 'Elegir' }}
                         </button>
+                        <button type="button" class="chip chip-new" @click="newCategory = true"><i class="pi pi-plus text-xs" />Nueva</button>
                     </div>
                     <CategorySelect v-if="otherCategory" v-model="form.categoryId" :kind="kind" placeholder="Buscar categoría" @update:modelValue="otherCategory = false" />
+                    <NewCategoryDialog v-model:visible="newCategory" :kind="kind" @created="(id) => ((form.categoryId = id), (otherCategory = false))" />
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <span class="text-sm text-muted-color">{{ kind === 'income' ? 'Entra en' : 'Pagado con' }}</span>
+                    <span class="text-sm text-muted-color">{{ kind === 'income' ? 'Entra en' : isRefund ? 'Te lo devolvieron en' : 'Pagado con' }}</span>
                     <div class="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
                         <button v-for="s in sources" :key="s.key" type="button" class="chip shrink-0" :class="{ 'chip-on': form.source === s.key }" @click="form.source = s.key">
                             <i :class="s.icon" class="text-xs" />{{ s.label }}<span v-if="s.sub" class="opacity-70 text-xs">{{ s.sub }}</span>
@@ -318,7 +326,10 @@ function another() {
                     </div>
                     <div v-if="source" class="flex flex-wrap items-center gap-2">
                         <SelectButton v-if="currencyOptions.length > 1" :modelValue="currency" :options="currencyOptions" :allowEmpty="false" size="small" @update:modelValue="(v) => (form.currency = v)" />
-                        <template v-if="source.card && kind === 'expense'">
+                        <button v-if="source.card && kind === 'expense'" type="button" class="chip refund-chip" :class="{ 'chip-on': form.refund }" @click="form.refund = !form.refund">
+                            <i class="pi pi-replay text-xs" />Devolución
+                        </button>
+                        <template v-if="source.card && kind === 'expense' && !isRefund">
                             <button v-for="n in INSTALLMENTS" :key="n" type="button" class="chip" :class="{ 'chip-on': form.installments === n }" @click="form.installments = n">
                                 {{ n === 1 ? '1 pago' : `${n} cuotas` }}
                             </button>
@@ -330,7 +341,7 @@ function another() {
                         <button type="button" class="chip" :class="{ 'chip-on': form.payIn === 'local' }" @click="form.payIn = 'local'">En {{ ownCurrency }}</button>
                     </div>
                     <div v-if="converting" class="charged-box">
-                        <label for="q-charged" class="text-sm text-muted-color">{{ kind === 'income' ? 'Te acreditaron' : 'Te cobraron' }} en {{ chargeCurrency }}</label>
+                        <label for="q-charged" class="text-sm text-muted-color">{{ kind === 'income' || isRefund ? 'Te acreditaron' : 'Te cobraron' }} en {{ chargeCurrency }}</label>
                         <AmountInput inputId="q-charged" v-model="form.charged" label="Te cobraron" :currency="chargeCurrency" @input="chargedTouched = true" />
                         <small v-if="!chargedTouched && factor && form.charged" class="text-muted-color">Calculado con tu última cotización. Cambialo si te cobraron otro valor.</small>
                     </div>
@@ -352,7 +363,7 @@ function another() {
 
                 <div class="fixed bottom-0 inset-x-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-surface-0/95 dark:bg-surface-900/95 backdrop-blur border-t border-surface">
                     <div class="max-w-md mx-auto">
-                        <Button type="submit" :label="kind === 'income' ? 'Guardar ingreso' : 'Guardar gasto'" icon="pi pi-check" size="large" fluid  :loading="saving" />
+                        <Button type="submit" :label="isRefund ? 'Guardar devolución' : kind === 'income' ? 'Guardar ingreso' : 'Guardar gasto'" icon="pi pi-check" size="large" fluid  :loading="saving" />
                     </div>
                 </div>
             </form>
@@ -409,6 +420,15 @@ function another() {
         transform: scale(0.6);
         opacity: 0;
     }
+}
+.chip-new {
+    border-style: dashed;
+    color: var(--p-primary-color);
+}
+.refund-chip.chip-on {
+    background: #10b981;
+    border-color: #10b981;
+    color: #fff;
 }
 .chip-on {
     background: var(--p-primary-color);

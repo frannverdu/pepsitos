@@ -133,7 +133,8 @@ function removePayment(p) {
                                     {{ data.description || data.categoryName || 'Consumo' }}
                                     <Tag v-if="data.installmentTotal" :value="`${data.installmentNumber}/${data.installmentTotal}`" severity="secondary" />
                                 </span>
-                                <small v-if="data.categoryName" class="text-muted-color flex items-center gap-1">
+                                <small v-if="data.kind === 'income'" class="text-muted-color flex items-center gap-1"><i class="pi pi-replay text-xs" />Devolución</small>
+                                <small v-else-if="data.categoryName" class="text-muted-color flex items-center gap-1">
                                     <CatDot :color="data.categoryColor" :emoji="data.categoryEmoji" />{{ categoryLabel(data.categoryName, data.categoryParentName) }}
                                 </small>
                             </div>

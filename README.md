@@ -19,7 +19,8 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
   - Estado de cada resumen: próximo, abierto, a pagar, vencido o pagado.
 - **Transferencias** entre cuentas, también con cambio de moneda (por ejemplo, comprar dólares).
 - **Resumen mensual**: saldo, ingresos, gastos y gastos por categoría (con el detalle de cada subcategoría), todo convertido a la moneda principal con las cotizaciones que cargues.
-- **Categorías y subcategorías** (Comida › Supermercado). Las iniciales ya vienen armadas y se pueden editar.
+- **Categorías y subcategorías** (Comida › Supermercado, Transporte › Seguro del auto). Las iniciales ya vienen armadas y se pueden editar. También se crean sin salir del gasto o ingreso: "＋ Nueva" en la carga rápida o "Crear …" al final del selector de categoría.
+- **Devoluciones en la tarjeta**: a una tarjeta no se le cargan ingresos; si te devuelven una compra, marcá "Devolución" y se descuenta del resumen.
 - **Autocompletar**: al escribir la descripción aparecen los movimientos anteriores parecidos con su categoría; al elegir uno se completan la categoría, la cuenta o tarjeta y el monto.
 - **Buscador** por descripción, nota, categoría o monto, en el mes o en todos los meses.
 - **Gastos fijos** (alquiler, servicios, sueldo, suscripciones en dólares): se cargan solos o te avisan para cargarlos con el monto real o saltearlos.
@@ -44,7 +45,6 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Cuánto subió**: al cargar un gasto que ya pagaste antes te muestra el último precio y cuánto cambió contra hace unos meses (con un botón para usarlo). En Reportes, la lista de gastos que se repiten ordenados por cuánto aumentaron.
 - **Tu mes**: un resumen por mes con estadísticas (gasto por día, días sin gastar, el gasto más grande, dónde más volviste, el día de la semana que más gastás...) y logros (ahorrar el 20%, gastar menos que el mes anterior, cumplir los presupuestos, días sin gastar, etc.). Los primeros 7 días de cada mes el inicio y la campanita te muestran los logros del mes que terminó.
 - **Patrimonio (beta)**: FCI, cripto, acciones, bonos, plazos fijos, inmuebles y vehículos, con historial de valores y ganancia sobre lo invertido. Se suma al saldo del resumen.
-- **Seguro del auto (y de la casa)**: aseguradora, cobertura, cuota, suma asegurada, vencimiento y número de póliza. La cuota se puede cargar sola todos los meses como gasto fijo (en "Seguro del auto"), te avisamos 20 días antes de que venza la póliza y si la suma asegurada quedó bastante por debajo de lo que vale.
 - **Varios usuarios**: cada uno con sus propios datos. El administrador los crea desde Ajustes.
 - Exportación a CSV, modo oscuro y una barra inferior pensada para el celular.
 

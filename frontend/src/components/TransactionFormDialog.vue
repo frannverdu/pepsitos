@@ -58,7 +58,8 @@ function reset() {
             categoryId: t.categoryId,
             note: t.note ?? '',
             installments: 1,
-            statementMonth: t.statementMonth
+            statementMonth: t.statementMonth,
+            refund: t.kind === 'income' && Boolean(t.cardId)
         };
         return;
     }
@@ -81,7 +82,9 @@ function reset() {
         categoryId: null,
         note: '',
         installments: 1,
-        statementMonth: null
+        statementMonth: null,
+        // En tarjeta no hay ingresos: lo que entra es una devolución (resta en el resumen).
+        refund: false
     };
 }
 watch(visible, (v) => {
@@ -130,6 +133,8 @@ const sourceOptions = computed(() => {
     const t = props.transaction;
     const accounts = catalog.accounts.filter((a) => keep(a, t?.accountId)).map((a) => ({ label: `${a.name} (${a.currency})`, value: `acc:${a.id}` }));
     if (form.value.kind === 'transfer') return [{ label: 'Cuentas', items: accounts }];
+    // A una tarjeta no le entra plata: el ingreso va a una cuenta (la devolución se carga como gasto → devolución).
+    if (form.value.kind === 'income' && !(editing.value && t?.cardId)) return [{ label: 'Cuentas', items: accounts }];
     const cards = catalog.cards.filter((c) => keep(c, t?.cardId)).map((c) => ({ label: c.name, value: `card:${c.id}`, card: true }));
     return [...(cards.length ? [{ label: 'Tarjetas', items: cards }] : []), { label: 'Cuentas', items: accounts }];
 });
@@ -137,6 +142,7 @@ const toAccountOptions = computed(() =>
     catalog.accounts.filter((a) => keep(a, props.transaction?.toAccountId) && a.id !== account.value?.id).map((a) => ({ label: `${a.name} (${a.currency})`, value: a.id }))
 );
 const categoryKind = computed(() => (form.value.kind === 'income' ? 'income' : 'expense'));
+const isRefund = computed(() => Boolean(card.value) && Boolean(form.value.refund));
 // Categoría automática y último precio (solo al cargar uno nuevo).
 const autoCat = useAutoCategory(form, categoryKind, { enabled: () => !editing.value && form.value.kind !== 'transfer' });
 const currencyOptions = computed(() => [...new Set([card.value?.currency, account.value?.currency, ...CURRENCIES].filter(Boolean))]);
@@ -155,8 +161,9 @@ watch(
     (kind, old) => {
         if (!old || editing.value) return;
         form.value.categoryId = null;
+        form.value.refund = false;
         if (kind === 'transfer') form.value.currency = null;
-        if (kind === 'transfer' && sourceRef.value.type === 'card') {
+        if (kind !== 'expense' && sourceRef.value.type === 'card') {
             const first = catalog.accounts.find((a) => !a.archived);
             form.value.source = first ? `acc:${first.id}` : null;
         }
@@ -198,16 +205,16 @@ async function save() {
             if (card.value && f.statementMonth !== props.transaction.statementMonth) body.statementMonth = f.statementMonth;
             await apiService.updateTransaction(props.transaction.id, body, isGroup.value && groupScope.value ? 'group' : 'one');
         } else {
-            const body = { kind: f.kind, date: toDateStr(f.date), description: f.description, amount: f.amount, note: f.note || undefined };
+            const body = { kind: isRefund.value ? 'income' : f.kind, date: toDateStr(f.date), description: f.description, amount: f.amount, note: f.note || undefined };
             if (f.kind === 'transfer') {
                 Object.assign(body, { accountId: account.value?.id, toAccountId: f.toAccountId ?? undefined });
                 if (crossCurrency.value) body.toAmount = f.toAmount;
             } else {
-                if (f.categoryId) body.categoryId = f.categoryId;
+                if (f.categoryId && !isRefund.value) body.categoryId = f.categoryId;
                 if (converting.value) Object.assign(body, { amount: f.charged, originalAmount: f.amount, originalCurrency: currency.value });
                 if (card.value) {
                     Object.assign(body, { cardId: card.value.id, currency: chargeCurrency.value });
-                    if (f.kind === 'expense' && f.installments > 1) body.installments = f.installments;
+                    if (f.kind === 'expense' && !isRefund.value && f.installments > 1) body.installments = f.installments;
                     if (f.statementMonth) body.statementMonth = f.statementMonth;
                 } else {
                     body.accountId = account.value?.id;
@@ -217,7 +224,7 @@ async function save() {
             checkBudget(toast, body, catalog.categories);
         }
         await reload();
-        toast.add({ severity: 'success', summary: 'Guardado', life: 2000 });
+        toast.add({ severity: 'success', summary: isRefund.value && !editing.value ? 'Devolución cargada' : 'Guardado', life: 2000 });
         visible.value = false;
         emit('saved');
     } catch (err) {
@@ -246,7 +253,7 @@ function remove() {
 </script>
 
 <template>
-    <Dialog v-model:visible="visible" modal :header="editing ? 'Editar movimiento' : 'Nuevo movimiento'" class="w-full max-w-lg" :breakpoints="{ '575px': '100vw' }">
+    <Dialog v-model:visible="visible" modal :header="editing ? (isRefund ? 'Editar devolución' : 'Editar movimiento') : 'Nuevo movimiento'" class="w-full max-w-lg" :breakpoints="{ '575px': '100vw' }">
         <form class="flex flex-col gap-4" @submit.prevent="save">
             <SelectButton v-if="!editing" v-model="form.kind" :options="KINDS" optionLabel="label" optionValue="value" :allowEmpty="false" fluid />
 
@@ -299,12 +306,20 @@ function remove() {
                         </template>
                     </Select>
                 </div>
-                <div v-if="canPayLocal && !editing" class="flex flex-col gap-2">
+                <label v-if="card && form.kind === 'expense' && !editing" class="refund-row">
+                    <Checkbox v-model="form.refund" binary inputId="tx-refund" />
+                    <span class="flex-1">
+                        <b class="block text-sm">Es una devolución</b>
+                        <small class="text-muted-color">Te devolvieron plata en la tarjeta: se resta del resumen.</small>
+                    </span>
+                    <i class="pi pi-replay text-muted-color" />
+                </label>
+                <div v-if="canPayLocal && !editing && !isRefund" class="flex flex-col gap-2">
                     <label>Te lo cobran</label>
                     <SelectButton v-model="form.payIn" :options="[{ label: `En ${currency}`, value: 'same' }, { label: `En ${card.currency}`, value: 'local' }]" optionLabel="label" optionValue="value" :allowEmpty="false" fluid />
                 </div>
                 <div v-if="converting" class="convert-box">
-                    <label for="tx-charged" class="text-sm font-medium">{{ form.kind === 'income' ? 'Te acreditaron' : 'Te cobraron' }} en {{ chargeCurrency }}</label>
+                    <label for="tx-charged" class="text-sm font-medium">{{ form.kind === 'income' || isRefund ? 'Te acreditaron' : 'Te cobraron' }} en {{ chargeCurrency }}</label>
                     <AmountInput inputId="tx-charged" v-model="form.charged" label="Te cobraron" :currency="chargeCurrency" @input="chargedTouched = true" />
                     <small class="text-muted-color">
                         <template v-if="shownRate">{{ money(form.amount, currency) }} a {{ shownRate }} · </template>
@@ -312,17 +327,17 @@ function remove() {
                     </small>
                 </div>
                 <div v-if="card" class="grid grid-cols-2 gap-3">
-                    <div v-if="form.kind === 'expense' && !editing" class="flex flex-col gap-2">
+                    <div v-if="form.kind === 'expense' && !editing && !isRefund" class="flex flex-col gap-2">
                         <label for="tx-installments">Cuotas</label>
                         <Select inputId="tx-installments" v-model="form.installments" :options="INSTALLMENTS" optionLabel="label" optionValue="value" fluid />
                         <small v-if="perInstallment" class="text-muted-color">{{ form.installments }} × {{ money(perInstallment, currency) }}</small>
                     </div>
-                    <div class="flex flex-col gap-2" :class="{ 'col-span-2': form.kind !== 'expense' || editing }">
+                    <div class="flex flex-col gap-2" :class="{ 'col-span-2': form.kind !== 'expense' || editing || isRefund }">
                         <label for="tx-statement">{{ isGroup ? 'Resumen de esta cuota' : 'Resumen' }}</label>
                         <Select inputId="tx-statement" v-model="form.statementMonth" :options="statementOptions" optionLabel="label" optionValue="value" :placeholder="editing ? '' : 'Automático'" :showClear="!editing" fluid />
                     </div>
                 </div>
-                <div class="flex flex-col gap-2">
+                <div v-if="!isRefund" class="flex flex-col gap-2">
                     <label for="tx-category" class="flex items-center gap-2">Categoría<span v-if="autoCat.auto.value" class="auto-tag"><i class="pi pi-sparkles" /> Elegida por la descripción</span></label>
                     <CategorySelect inputId="tx-category" v-model="form.categoryId" :kind="categoryKind" :keepId="transaction?.categoryId" />
                 </div>
@@ -356,6 +371,21 @@ function remove() {
 </template>
 
 <style scoped>
+.refund-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--p-content-border-color);
+    border-radius: 0.9rem;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+.refund-row:has(:checked),
+.refund-row:has([data-p-checked='true']) {
+    border-color: color-mix(in srgb, #10b981 45%, transparent);
+    background: color-mix(in srgb, #10b981 8%, transparent);
+}
 .convert-box {
     display: flex;
     flex-direction: column;

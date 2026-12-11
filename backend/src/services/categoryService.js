@@ -4,7 +4,7 @@ const AppError = require('../utils/AppError');
 const DEFAULT_CATEGORIES = [
   ['Comida', 'expense', '#22c55e', '🍽️', [['Supermercado', '🛒'], ['Delivery', '🛵'], ['Restaurantes', '🍝'], ['Kiosco y almacén', '🍫']]],
   ['Transporte', 'expense', '#3b82f6', '🚗', [['Combustible', '⛽'], ['Taxi y Uber', '🚕'], ['Transporte público', '🚌'], ['Peajes y estacionamiento', '🅿️'], ['Mantenimiento del auto', '🔧'], ['Seguro del auto', '🛡️']]],
-  ['Hogar', 'expense', '#a855f7', '🏠', [['Alquiler', '🔑'], ['Expensas', '🏢'], ['Mantenimiento', '🛠️'], ['Muebles y electro', '🛋️'], ['Limpieza', '🧽'], ['Seguro del hogar', '🛡️']]],
+  ['Hogar', 'expense', '#a855f7', '🏠', [['Alquiler', '🔑'], ['Expensas', '🏢'], ['Mantenimiento', '🛠️'], ['Muebles y electro', '🛋️'], ['Limpieza', '🧽']]],
   ['Servicios', 'expense', '#0ea5e9', '💡', [['Luz', '💡'], ['Gas', '🔥'], ['Agua', '💧'], ['Internet', '🌐'], ['Celular', '📱']]],
   ['Suscripciones', 'expense', '#ec4899', '🔁', [['Streaming', '📺'], ['Música', '🎵'], ['Software', '💻'], ['Otras suscripciones', '🔁']]],
   ['Salud', 'expense', '#ef4444', '🩺', [['Prepaga', '🏥'], ['Farmacia', '💊'], ['Consultas', '🩺'], ['Gimnasio', '🏋️']]],
