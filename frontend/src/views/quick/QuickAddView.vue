@@ -105,8 +105,10 @@ function reset() {
         description: '',
         categoryId: null,
         source: defaultSource(),
-        currency: quick.value.last?.currency ?? null,
-        payIn: quick.value.last?.payIn ?? 'same',
+        // Siempre arranca en la moneda de la cuenta o tarjeta: copiar la del último
+        // gasto (ej. una suscripción en dólares) hacía cargar pesos como dólares.
+        currency: null,
+        payIn: 'same',
         charged: null,
         installments: 1,
         // En tarjeta: te devolvieron plata (se carga como devolución, resta del resumen).

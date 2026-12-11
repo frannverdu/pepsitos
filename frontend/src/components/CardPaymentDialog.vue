@@ -1,7 +1,8 @@
 <script setup>
 import { apiService } from '@/service/api';
 import { useCatalog } from '@/service/catalog';
-import { monthName, toDateStr } from '@/utils/format';
+import { useRates } from '@/service/rates';
+import { money, monthName, toDateStr } from '@/utils/format';
 import { computed, ref, watch } from 'vue';
 
 // Pago de un resumen. Se paga una moneda por vez (por ejemplo, primero los pesos
@@ -20,6 +21,16 @@ const currencies = computed(() => [...new Set([...Object.keys(props.statement.to
 const account = computed(() => catalog.accounts.find((a) => a.id === form.value.accountId));
 const cross = computed(() => account.value && account.value.currency !== form.value.currency);
 const accountOptions = computed(() => catalog.accounts.filter((a) => !a.archived).map((a) => ({ label: `${a.name} (${a.currency})`, value: a.id })));
+
+// Pagar en otra moneda (ej. los dólares del resumen con pesos): se sugiere lo
+// debitado con el dólar MEP del día, y se puede cambiar.
+const { load: loadRates, factor } = useRates();
+const debitedTouched = ref(false);
+const rate = computed(() => (cross.value ? factor(form.value.currency, account.value.currency) : null));
+watch([() => form.value.toAmount, () => form.value.accountId, () => form.value.currency, rate], () => {
+    if (!cross.value || debitedTouched.value || !form.value.toAmount || !rate.value) return;
+    form.value.amount = Math.round(form.value.toAmount * rate.value * 100) / 100;
+});
 
 function balanceOf(cur) {
     const b = props.statement.totals[cur]?.balance ?? 0;
@@ -41,7 +52,9 @@ watch(visible, (v) => {
     error.value = null;
     const owed = Object.entries(props.statement.totals).find(([, t]) => t.balance > 0);
     const cur = owed?.[0] ?? card.value.currency;
+    debitedTouched.value = false;
     form.value = { currency: cur, toAmount: balanceOf(cur), amount: null, accountId: defaultAccount(cur), date: new Date() };
+    loadRates();
 });
 
 watch(
@@ -58,6 +71,14 @@ async function save() {
     error.value = null;
     saving.value = true;
     const f = form.value;
+    if (!f.toAmount) {
+        saving.value = false;
+        return (error.value = 'Ingresá el monto a cancelar');
+    }
+    if (cross.value && !f.amount) {
+        saving.value = false;
+        return (error.value = `Ingresá cuánto se debitó en ${account.value.currency}`);
+    }
     try {
         await apiService.createTransaction({
             kind: 'card_payment',
@@ -99,8 +120,10 @@ async function save() {
             </div>
             <div v-if="cross" class="flex flex-col gap-2">
                 <label for="pay-debited">Debitado en {{ account.currency }}</label>
-                <InputNumber inputId="pay-debited" v-model="form.amount" mode="decimal" locale="es-AR" :minFractionDigits="0" :maxFractionDigits="2" :min="0" fluid />
-                <small class="text-muted-color">Por ejemplo, pagar el saldo en dólares con pesos.</small>
+                <InputNumber inputId="pay-debited" v-model="form.amount" mode="decimal" locale="es-AR" :minFractionDigits="0" :maxFractionDigits="2" :min="0" fluid @input="debitedTouched = true" />
+                <small class="text-muted-color">
+                    {{ !debitedTouched && rate && form.amount ? `Calculado con el dólar MEP (${money(Math.max(rate, 1 / rate), 'ARS')}). Cambialo si te debitaron otro monto.` : 'Por ejemplo, pagar el saldo en dólares con pesos.' }}
+                </small>
             </div>
             <div class="flex flex-col gap-2">
                 <label for="pay-date">Fecha</label>
