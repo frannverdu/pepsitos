@@ -1,6 +1,7 @@
 const { fromDate } = require('../utils/dates');
 const { toNumber } = require('../utils/money');
 const categoryService = require('./categoryService');
+const writeVersion = require('../utils/writeVersion');
 
 // Sugerencias a partir de lo ya cargado: al escribir una descripción se
 // proponen las parecidas con su categoría, cuenta o tarjeta y monto habituales.
@@ -22,8 +23,23 @@ function normalize(s) {
 const STOP = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'y', 'en', 'sa', 'srl', 'com', 'www', 'ar', 'suc', 'merpago', 'mercadopago', 'mp', 'dlo', 'pago', 'compra', 'cuota', 'c']);
 const tokens = (s) => normalize(s).split(' ').filter((w) => w.length > 1 && !STOP.has(w));
 
-// Historial agrupado por descripción normalizada.
+// Historial agrupado por descripción normalizada. Se calcula en cada tecla
+// mientras se escribe, así que se guarda por persona hasta que cambie algún
+// movimiento o categoría (o pasen unos minutos).
+const HISTORY_TTL = 5 * 60 * 1000;
+const historyCache = new Map();
+
 async function history(prisma, userId) {
+  const hit = historyCache.get(userId);
+  const version = writeVersion.current();
+  if (hit && hit.version === version && Date.now() - hit.at < HISTORY_TTL) return hit.groups;
+  const groups = await buildHistory(prisma, userId);
+  if (historyCache.size > 200) historyCache.clear();
+  historyCache.set(userId, { version, at: Date.now(), groups });
+  return groups;
+}
+
+async function buildHistory(prisma, userId) {
   const rows = await prisma.transaction.findMany({
     where: { userId, kind: { in: ['expense', 'income'] }, adjustment: false, description: { not: '' } },
     select: {

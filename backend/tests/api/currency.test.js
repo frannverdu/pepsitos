@@ -169,6 +169,22 @@ describeDb('Pesos y dólares', () => {
     expect((await api.get('/api/summary')).body.cardDebt).toBe(debt + 20000);
   });
 
+  test('una devolución en la tarjeta baja el gasto, no es ingreso', async () => {
+    const before = (await api.get('/api/summary')).body;
+    await api.post('/api/transactions', { kind: 'income', cardId: card.id, amount: 5000, description: 'Devolución' });
+    const after = (await api.get('/api/summary')).body;
+    expect(after.income).toBe(before.income);
+    expect(after.expense).toBe(before.expense - 5000);
+    expect(after.cardDebt).toBe(before.cardDebt - 5000);
+  });
+
+  test('reportes: ingresos por categoría', async () => {
+    const r = (await api.get('/api/reports/evolution?months=3')).body;
+    const total = r.incomeCategories.reduce((s, c) => s + c.current, 0);
+    expect(total).toBe(r.current.income);
+    expect(r.incomeCategories[0]).toMatchObject({ name: 'Sin categoría', current: 99000 });
+  });
+
   test('presupuesto y reportes suman pesos y dólares al MEP', async () => {
     const rep = (await api.get('/api/reports/evolution?months=3')).body;
     const cur = rep.series.find((x) => x.month === monthOf(today()));

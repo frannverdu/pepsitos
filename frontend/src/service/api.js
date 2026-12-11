@@ -153,8 +153,6 @@ export const apiService = {
 
     // Cotizaciones
     getRates: () => request('/rates'),
-    saveRate: (data) => request('/rates', { method: 'POST', body: data }),
-    deleteRate: (id) => request(`/rates/${id}`, { method: 'DELETE' }),
 
     // Descarga del CSV con el token.
     async downloadCsv() {

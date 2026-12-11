@@ -1,13 +1,19 @@
 <script setup>
-import GlobalSearch from '@/components/GlobalSearch.vue';
-import TransactionFormDialog from '@/components/TransactionFormDialog.vue';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
 import { useCatalog } from '@/service/catalog';
 import { useReminders } from '@/service/reminders';
 import { signOut } from '@/service/session';
 import { money, shortDate } from '@/utils/format';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+
+// El formulario de movimientos y el buscador se cargan cuando se abren por
+// primera vez (y se bajan antes, en un momento libre): la app abre más rápido.
+const loadTxDialog = () => import('@/components/TransactionFormDialog.vue');
+const loadSearch = () => import('@/components/GlobalSearch.vue');
+const TransactionFormDialog = defineAsyncComponent(loadTxDialog);
+const GlobalSearch = defineAsyncComponent(loadSearch);
+const used = reactive({ add: false, edit: false, search: false });
 import { useRoute, useRouter } from 'vue-router';
 import { useDarkMode } from './useDarkMode';
 import { usePullToRefresh } from './usePullToRefresh';
@@ -97,6 +103,9 @@ const searchPages = NAV.flatMap((g) => g.items);
 const addKind = ref('expense');
 const editTx = ref(null);
 const editing = ref(false);
+watch(adding, (v) => v && (used.add = true), { immediate: true });
+watch(editing, (v) => v && (used.edit = true), { immediate: true });
+watch(searching, (v) => v && (used.search = true), { immediate: true });
 function onSearchAdd(kind) {
     addKind.value = kind;
     add();
@@ -123,6 +132,8 @@ onMounted(() => {
         const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 1500));
         idle(
             () => {
+                loadTxDialog().catch(() => {});
+                loadSearch().catch(() => {});
                 for (const r of router.getRoutes()) {
                     const c = r.components?.default;
                     if (typeof c === 'function') c().catch(() => {});
@@ -287,9 +298,9 @@ const initials = computed(() =>
             </div>
         </nav>
 
-        <TransactionFormDialog v-model:visible="adding" :defaults="{ kind: addKind }" @saved="loadReminders" @update:visible="(v) => !v && (addKind = 'expense')" />
-        <TransactionFormDialog v-model:visible="editing" :transaction="editTx" @saved="loadReminders" />
-        <GlobalSearch v-model:visible="searching" :pages="searchPages" @add="onSearchAdd" @open-tx="openTx" />
+        <TransactionFormDialog v-if="used.add" v-model:visible="adding" :defaults="{ kind: addKind }" @saved="loadReminders" @update:visible="(v) => !v && (addKind = 'expense')" />
+        <TransactionFormDialog v-if="used.edit" v-model:visible="editing" :transaction="editTx" @saved="loadReminders" />
+        <GlobalSearch v-if="used.search" v-model:visible="searching" :pages="searchPages" @add="onSearchAdd" @open-tx="openTx" />
     </div>
 </template>
 

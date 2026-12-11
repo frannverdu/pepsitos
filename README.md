@@ -22,7 +22,7 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Categorías y subcategorías** (Comida › Supermercado, Transporte › Seguro del auto). Las iniciales ya vienen armadas y se pueden editar. También se crean sin salir del gasto o ingreso: "＋ Nueva" en la carga rápida o "Crear …" al final del selector de categoría.
 - **Ajustes**: marcá "Es un ajuste" en un gasto o ingreso (ej. plata que perdiste o encontraste): mueve el saldo de la cuenta pero no cuenta como gasto ni ingreso en el resumen, los reportes ni los presupuestos.
 - **Forma de pago recordada**: al cargar un gasto o ingreso se propone la cuenta o tarjeta del último que cargaste.
-- **Devoluciones en la tarjeta**: a una tarjeta no se le cargan ingresos; si te devuelven una compra, marcá "Devolución" y se descuenta del resumen.
+- **Devoluciones en la tarjeta**: a una tarjeta no se le cargan ingresos; si te devuelven una compra, marcá "Devolución" y se descuenta del resumen. En el inicio, los reportes y "Tu mes" la devolución baja el gasto (no cuenta como ingreso).
 - **Autocompletar**: al escribir la descripción aparecen los movimientos anteriores parecidos con su categoría; al elegir uno se completan la categoría, la cuenta o tarjeta y el monto.
 - **Buscador** por descripción, nota, categoría o monto, en el mes o en todos los meses.
 - **Gastos fijos** (alquiler, servicios, sueldo, suscripciones en dólares): se cargan solos o te avisan para cargarlos con el monto real o saltearlos. Una suscripción en dólares pagada desde una cuenta en pesos se descuenta en pesos con el dólar MEP del día, y el total por mes junta pesos y dólares. Un gasto fijo corre desde que lo creás para adelante (no carga meses anteriores), y el movimiento que genera se puede editar como cualquier otro, incluso cambiarle la moneda del precio.
@@ -32,7 +32,7 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Metas de ahorro** con aportes o atadas al saldo de una cuenta, y cuánto separar por mes para llegar.
 - **Avisos**: campanita con resúmenes por vencer y gastos fijos pendientes, y notificaciones push diarias en el celular.
 - **Importar el resumen de la tarjeta**: pegás el texto o subís el PDF; reconoce cuotas, dólares y devoluciones, sugiere la categoría según lo que cargaste antes y marca posibles duplicados. Con `ANTHROPIC_API_KEY` también lee fotos y PDF escaneados.
-- **Reportes**: ingresos, gastos y ahorro de los últimos meses, gastos por categoría mes a mes y comparación con el mes anterior y el promedio.
+- **Reportes**: ingresos, gastos y ahorro de los últimos meses, gastos e ingresos por categoría mes a mes (con un selector Gastos/Ingresos) y comparación con el mes anterior y el promedio.
 - **Gastos en otra moneda pagados en pesos**: cargá el precio en dólares (por ejemplo US$ 10 de una suscripción) y cuánto te cobraron en pesos, tanto con una cuenta como con tarjeta (en un pago o en cuotas). Se descuenta en pesos y en las listas se ve el precio en dólares, con lo cobrado abajo. Te sugerimos lo cobrado con el dólar MEP del día. Para pagar en pesos el saldo en dólares de un resumen usá "Pagar resumen".
 - **Lo que viene**: cuánto vas a pagar de tarjetas en los próximos 6 meses (resúmenes y cuotas), cuándo vence cada una y qué meses terminás de pagar compras en cuotas. Un par de días antes del cierre te avisamos lo que lleva el resumen.
 - **Emojis por categoría**: cada categoría tiene su emoji (las iniciales ya vienen con uno) y se ve en los movimientos, el resumen, los presupuestos y la carga rápida.

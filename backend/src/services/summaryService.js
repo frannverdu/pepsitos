@@ -3,6 +3,7 @@ const { toNumber } = require('../utils/money');
 const accountService = require('./accountService');
 const cardService = require('./cardService');
 const rateService = require('./rateService');
+const attachCategories = require('../utils/attachCategories');
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -19,7 +20,7 @@ async function monthly(prisma, user, month = monthOf(today())) {
     .map((a) => ({ ...a, balanceBase: convert(a.balance, a.currency) }));
   const cards = (await cardService.list(prisma, user.id)).filter((c) => !c.archived);
 
-  const rows = await prisma.transaction.findMany({
+  const rows = await attachCategories(prisma, user.id, await prisma.transaction.findMany({
     where: {
       userId: user.id,
       kind: { in: ['expense', 'income'] },
@@ -27,15 +28,19 @@ async function monthly(prisma, user, month = monthOf(today())) {
       date: { gte: toDate(`${month}-01`), lte: toDate(lastDayOfMonth(month)) },
     },
     select: {
-      kind: true, amount: true, currency: true, date: true, categoryId: true,
-      category: { select: { name: true, color: true, parentId: true, parent: { select: { name: true, color: true } } } },
+      kind: true, amount: true, currency: true, date: true, categoryId: true, cardId: true,
     },
-  });
+  }));
   let income = 0;
   let expense = 0;
   const byCategory = new Map();
   for (const r of rows) {
     const v = convert(toNumber(r.amount), r.currency, fromDate(r.date));
+    // Una devolución en la tarjeta no es un ingreso: baja el gasto del mes.
+    if (r.kind === 'income' && r.cardId) {
+      expense -= v;
+      continue;
+    }
     if (r.kind === 'income') {
       income += v;
       continue;

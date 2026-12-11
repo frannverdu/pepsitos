@@ -2,6 +2,7 @@ const { addMonths, fromDate, lastDayOfMonth, monthOf, toDate, today } = require(
 const { toNumber } = require('../utils/money');
 const rateService = require('./rateService');
 const budgetService = require('./budgetService');
+const attachCategories = require('../utils/attachCategories');
 
 const round2 = (n) => Math.round(n * 100) / 100;
 const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -19,15 +20,14 @@ async function month(prisma, user, { month: ym = monthOf(today()), now = today()
   const lastCounted = isCurrent ? now : last;
   const days = Number(lastCounted.slice(8, 10));
 
-  const rows = await prisma.transaction.findMany({
+  const rows = await attachCategories(prisma, user.id, await prisma.transaction.findMany({
     where: { userId: user.id, kind: { in: ['expense', 'income'] }, adjustment: false, date: { gte: toDate(`${prev}-01`), lte: toDate(last) } },
     select: {
-      kind: true, amount: true, currency: true, date: true, description: true, categoryId: true,
+      kind: true, amount: true, currency: true, date: true, description: true, categoryId: true, cardId: true,
       installmentNumber: true, installmentTotal: true,
-      category: { select: { name: true, color: true, emoji: true, parentId: true, parent: { select: { name: true, color: true, emoji: true } } } },
     },
     orderBy: { date: 'asc' },
-  });
+  }));
 
   const t = { income: 0, expense: 0, prevIncome: 0, prevExpense: 0 };
   const cats = new Map();
@@ -44,12 +44,19 @@ async function month(prisma, user, { month: ym = monthOf(today()), now = today()
     const date = fromDate(r.date);
     const amount = toNumber(r.amount);
     const v = convert(amount, r.currency, date);
+    // Una devolución en la tarjeta no es un ingreso: baja el gasto del mes.
+    const refund = r.kind === 'income' && Boolean(r.cardId);
     if (monthOf(date) === prev) {
-      if (r.kind === 'income') t.prevIncome += v;
+      if (refund) t.prevExpense -= v;
+      else if (r.kind === 'income') t.prevIncome += v;
       else t.prevExpense += v;
       continue;
     }
     loggedDays.add(date);
+    if (refund) {
+      t.expense -= v;
+      continue;
+    }
     if (r.kind === 'income') {
       t.income += v;
       continue;

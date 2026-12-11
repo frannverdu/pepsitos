@@ -164,12 +164,21 @@ function bigOnes(rows, now) {
   const out = [];
   for (const list of byCat.values()) {
     list.sort((a, b) => a.date.localeCompare(b.date));
+    // Los previos (de días anteriores, sin cuotas) se van juntando al recorrer
+    // la lista ordenada, en vez de filtrarla entera para cada gasto.
+    const prior = [];
+    let max = -Infinity;
+    let j = 0;
     for (const r of list) {
+      for (; j < list.length && list[j].date < r.date; j++) {
+        if (list[j].installmentGroup) continue;
+        prior.push(list[j].base);
+        max = Math.max(max, list[j].base);
+      }
       if (r.date < since || r.installmentGroup) continue;
-      const prior = list.filter((x) => x.date < r.date && !x.installmentGroup).map((x) => x.base);
       if (prior.length < 6) continue;
       const med = median(prior);
-      if (med <= 0 || r.base < med * BIG_FACTOR || r.base <= Math.max(...prior)) continue;
+      if (med <= 0 || r.base < med * BIG_FACTOR || r.base <= max) continue;
       out.push({
         key: `big:${r.id}`,
         kind: 'big',
@@ -190,17 +199,24 @@ function bigOnes(rows, now) {
 async function detect(prisma, user, { now = today(), budgeted } = {}) {
   const { convert } = await rateService.converter(prisma, user.id, user.baseCurrency);
   const from = `${addMonths(monthOf(now), -12)}-01`;
-  const raw = await prisma.transaction.findMany({
-    where: { userId: user.id, kind: 'expense', adjustment: false, date: { gte: toDate(from), lte: toDate(now) } },
-    select: {
-      id: true, date: true, description: true, amount: true, currency: true, accountId: true, cardId: true,
-      categoryId: true, installmentGroup: true, recurringId: true,
-      category: { select: { name: true, parentId: true, parent: { select: { name: true } } } },
-    },
-  });
+  // Las categorías se traen aparte (son pocas): unir cada movimiento con la
+  // suya desde la base es bastante más lento con muchos movimientos.
+  const [raw, catList] = await Promise.all([
+    prisma.transaction.findMany({
+      where: { userId: user.id, kind: 'expense', adjustment: false, date: { gte: toDate(from), lte: toDate(now) } },
+      select: {
+        id: true, date: true, description: true, amount: true, currency: true, accountId: true, cardId: true,
+        categoryId: true, installmentGroup: true, recurringId: true,
+      },
+    }),
+    prisma.category.findMany({ where: { userId: user.id }, select: { id: true, name: true, parentId: true } }),
+  ]);
+  const catById = new Map(catList.map((c) => [c.id, c]));
   const rows = raw.map((r) => {
     const date = fromDate(r.date);
     const amount = toNumber(r.amount);
+    const own = r.categoryId ? catById.get(r.categoryId) : null;
+    const parent = own?.parentId ? catById.get(own.parentId) : null;
     return {
       ...r,
       date,
@@ -208,9 +224,9 @@ async function detect(prisma, user, { now = today(), budgeted } = {}) {
       cents: toCents(r.amount),
       base: convert(amount, r.currency, date),
       norm: normalize(r.description),
-      categoryName: r.category?.name ?? 'Sin categoría',
-      topId: r.category?.parentId ?? r.categoryId,
-      topName: r.category?.parent?.name ?? r.category?.name,
+      categoryName: own?.name ?? 'Sin categoría',
+      topId: own?.parentId ?? r.categoryId,
+      topName: parent?.name ?? own?.name,
     };
   });
   if (!budgeted) {

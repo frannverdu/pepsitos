@@ -76,9 +76,23 @@ const incomeExpense = computed(() => ({
     }
 }));
 
-// Categorías mes a mes (las 6 con más gasto del período, el resto agrupado).
+// Categorías de gastos o de ingresos.
+const catKind = ref('expense');
+const CAT_KINDS = [
+    { label: 'Gastos', value: 'expense' },
+    { label: 'Ingresos', value: 'income' }
+];
+const catList = computed(() => (catKind.value === 'income' ? (data.value?.incomeCategories ?? []) : (data.value?.categories ?? [])));
+const hasCats = computed(() => Boolean(data.value?.categories?.length || data.value?.incomeCategories?.length));
+// En ingresos, que suba es bueno.
+const changeTone = (c) => {
+    const good = catKind.value === 'income' ? c.diff > 0 : c.diff < 0;
+    return c.diff === 0 ? 'text-muted-color' : good ? 'text-green-600 dark:text-green-400' : 'text-red-500';
+};
+
+// Categorías mes a mes (las 6 más grandes del período, el resto agrupado).
 const stacked = computed(() => {
-    const cats = data.value.categories;
+    const cats = catList.value;
     const top = cats.slice(0, 6);
     const rest = cats.slice(6);
     const series = top.map((c) => ({ name: c.name, data: shown.value.byMonth(c) }));
@@ -163,20 +177,31 @@ const hasData = computed(() => data.value && data.value.series.some((s) => s.inc
                 </template>
             </Card>
 
-            <Card v-if="data.categories.length">
-                <template #title>Gastos por categoría</template>
+            <div v-if="hasCats" class="flex items-center justify-between gap-3 flex-wrap">
+                <h2 class="text-lg font-semibold m-0">Por categoría</h2>
+                <SelectButton v-model="catKind" :options="CAT_KINDS" optionLabel="label" optionValue="value" :allowEmpty="false" size="small" class="cat-kind" />
+            </div>
+
+            <Card v-if="hasCats && !catList.length">
                 <template #content>
-                    <VueApexCharts type="bar" height="320" :options="stacked.options" :series="stacked.series" />
+                    <p class="text-muted-color m-0 text-center py-4">{{ catKind === 'income' ? 'No hay ingresos en este período.' : 'No hay gastos en este período.' }}</p>
                 </template>
             </Card>
 
-            <Card v-if="data.categories.length" :pt="{ body: { class: 'p-0! pt-4!' } }" class="overflow-hidden">
+            <Card v-if="catList.length">
+                <template #title>{{ catKind === 'income' ? 'Ingresos' : 'Gastos' }} por categoría</template>
+                <template #content>
+                    <VueApexCharts :key="catKind" type="bar" height="320" :options="stacked.options" :series="stacked.series" />
+                </template>
+            </Card>
+
+            <Card v-if="catList.length" :pt="{ body: { class: 'p-0! pt-4!' } }" class="overflow-hidden">
                 <template #title><span class="px-5">Este mes contra el anterior</span></template>
                 <template #content>
-                    <DataTable :value="data.categories" dataKey="name" size="small">
+                    <DataTable :value="catList" dataKey="name" size="small">
                         <Column header="Categoría">
                             <template #body="{ data: c }">
-                                <router-link :to="{ path: '/movimientos', query: { mes: month, categoria: c.categoryId ?? undefined } }" class="flex items-center gap-2 no-underline text-color">
+                                <router-link :to="{ path: '/movimientos', query: { mes: month, categoria: c.categoryId ?? undefined, tipo: catKind === 'income' ? 'income' : undefined } }" class="flex items-center gap-2 no-underline text-color">
                                     <CatDot :color="c.color" :emoji="emojiOf(c.categoryId)" />{{ c.name }}
                                 </router-link>
                             </template>
@@ -192,7 +217,7 @@ const hasData = computed(() => data.value && data.value.series.some((s) => s.inc
                         </Column>
                         <Column header="Cambio" headerClass="text-right" bodyClass="text-right" :pt="{ columnHeaderContent: { class: 'justify-end' } }">
                             <template #body="{ data: c }">
-                                <span v-if="c.diffPct !== null" class="text-sm whitespace-nowrap" :class="c.diff > 0 ? 'text-red-500' : c.diff < 0 ? 'text-green-600 dark:text-green-400' : 'text-muted-color'">
+                                <span v-if="c.diffPct !== null" class="text-sm whitespace-nowrap" :class="changeTone(c)">
                                     {{ c.diff > 0 ? '▲' : c.diff < 0 ? '▼' : '' }} {{ Math.abs(Math.round(c.diffPct)) }}%
                                 </span>
                                 <span v-else-if="c.current" class="text-sm text-muted-color">nuevo</span>

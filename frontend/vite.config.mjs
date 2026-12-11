@@ -51,6 +51,8 @@ export default defineConfig({
             },
             workbox: {
                 navigateFallbackDenylist: [/^\/api\//],
+                // El lector de PDF solo se usa al importar un resumen: se baja cuando hace falta.
+                globIgnores: ['**/pdf-*.js', '**/pdf.worker*'],
                 // Manejo de las notificaciones push (public/push-sw.js).
                 importScripts: ['push-sw.js']
             }
@@ -58,7 +60,10 @@ export default defineConfig({
     ],
     resolve: {
         alias: {
-            '@': fileURLToPath(new URL('./src', import.meta.url))
+            '@': fileURLToPath(new URL('./src', import.meta.url)),
+            // vue3-apexcharts trae una segunda copia de ApexCharts solo para
+            // renderizar en el servidor (no lo usamos): sin esto se bajaba ~280 KB de más.
+            'apexcharts/ssr': fileURLToPath(new URL('./src/utils/noop-module.js', import.meta.url))
         }
     }
 });
