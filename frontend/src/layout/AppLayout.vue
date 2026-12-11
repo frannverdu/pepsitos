@@ -43,6 +43,7 @@ const NAV = [
             { label: 'Presupuestos', icon: 'pi pi-chart-bar', to: '/presupuestos' },
             { label: 'Gastos fijos', icon: 'pi pi-replay', to: '/recurrentes' },
             { label: 'Metas de ahorro', icon: 'pi pi-flag', to: '/metas' },
+            { label: 'Préstamos', icon: 'pi pi-users', to: '/prestamos' },
             { label: 'Patrimonio', icon: 'pi pi-building', to: '/patrimonio', beta: true },
             { label: 'Reportes', icon: 'pi pi-chart-line', to: '/reportes' },
             { label: 'Importar resumen', icon: 'pi pi-file-import', to: '/importar' }

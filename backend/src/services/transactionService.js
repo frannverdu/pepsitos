@@ -172,8 +172,14 @@ async function insert(prisma, rows) {
 
 // Edita un movimiento. Con scope "group" la descripción, la categoría y la nota
 // se aplican a todas las cuotas de la compra.
+// Lo que sale de un préstamo se cambia desde Préstamos, para no descuadrar el saldo.
+function checkNotLoan(t) {
+  if (t.loanId) throw new AppError('Este movimiento es de un préstamo: cambialo desde Préstamos', 400);
+}
+
 async function update(prisma, userId, id, data, scope = 'one') {
   const t = await getOwned(prisma, userId, id);
+  checkNotLoan(t);
   const f = { ...data };
   if (f.categoryId !== undefined) {
     f.categoryId = await checkCategory(prisma, userId, f.categoryId, t.kind === 'income' ? 'income' : 'expense');
@@ -227,6 +233,7 @@ async function update(prisma, userId, id, data, scope = 'one') {
 
 async function remove(prisma, userId, id, scope = 'one') {
   const t = await getOwned(prisma, userId, id);
+  checkNotLoan(t);
   if (scope === 'group' && t.installmentGroup) {
     await prisma.transaction.deleteMany({ where: { installmentGroup: t.installmentGroup, userId } });
   } else {

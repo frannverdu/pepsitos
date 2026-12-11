@@ -4,6 +4,7 @@ const recurringService = require('./recurringService');
 const budgetService = require('./budgetService');
 const anomalyService = require('./anomalyService');
 const monthlyService = require('./monthlyService');
+const loanService = require('./loanService');
 
 // Avisos del día: tarjetas que cierran en unos días, resúmenes por vencer o vencidos, gastos fijos
 // pendientes de cargar, presupuestos cerca del tope y gastos para revisar.
@@ -79,6 +80,23 @@ async function list(prisma, userId, now = today()) {
         dismissable: true,
       });
     }
+  }
+
+  // Préstamos con fecha de devolución cerca o pasada.
+  const { items: loans } = await loanService.list(prisma, userId, now);
+  for (const l of loans) {
+    if (l.settled || !l.dueDate || l.dueDate > limit) continue;
+    const days = daysUntil(l.dueDate, now);
+    items.push({
+      id: `loan-${l.id}-${l.dueDate}`,
+      type: 'loan',
+      level: days < 0 ? 'danger' : days <= 1 ? 'warn' : 'info',
+      title: l.direction === 'lent' ? `${l.person} te tiene que devolver` : `Le tenés que devolver a ${l.person}`,
+      detail: days < 0 ? `venció hace ${-days} ${-days === 1 ? 'día' : 'días'}` : days === 0 ? 'vence hoy' : days === 1 ? 'vence mañana' : `vence en ${days} días`,
+      date: l.dueDate,
+      amounts: [{ currency: l.currency, amount: l.balance }],
+      link: '/prestamos',
+    });
   }
 
   const recurrings = await prisma.recurring.findMany({

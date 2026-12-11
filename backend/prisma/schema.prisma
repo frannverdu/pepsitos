@@ -28,6 +28,7 @@ model User {
   rates             Rate[]
   recurrings        Recurring[]
   goals             Goal[]
+  loans          Loan[]
   assets            Asset[]
   pushSubscriptions PushSubscription[]
   budgets           Budget[]
@@ -146,12 +147,15 @@ model Transaction {
   installmentGroup  String?
   installmentNumber Int?
   installmentTotal  Int?
-  // Generado por un gasto fijo o recurrente.
   // Ajuste: mueve el saldo (ej. plata perdida o encontrada) pero no cuenta
   // como gasto ni ingreso en resúmenes, reportes ni presupuestos.
   adjustment        Boolean    @default(false)
+  // Generado por un gasto fijo o recurrente.
   recurringId       String?
   recurring         Recurring? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+  // Plata prestada o devuelta: es un ajuste que se maneja desde Préstamos.
+  loanId            String?
+  loan              Loan?      @relation(fields: [loanId], references: [id], onDelete: Cascade)
   note              String?    @db.Text
   createdAt         DateTime   @default(now())
 
@@ -238,6 +242,41 @@ model GoalContribution {
   @@index([goalId])
 }
 
+// Préstamos: plata que la persona prestó (lent) o que le prestaron (borrowed).
+// El saldo es lo prestado menos lo devuelto. Cada movimiento puede mover una
+// cuenta: se guarda como un ajuste (no es gasto ni ingreso) con loanId.
+model Loan {
+  id           String        @id @default(cuid())
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  person       String        @db.VarChar(100)
+  direction    String        @db.VarChar(10)
+  currency     String        @db.VarChar(4)
+  dueDate      DateTime?     @db.Date
+  note         String?       @db.Text
+  createdAt    DateTime      @default(now())
+  entries      LoanEntry[]
+  transactions Transaction[]
+
+  @@index([userId])
+}
+
+model LoanEntry {
+  id            String   @id @default(cuid())
+  loanId        String
+  loan          Loan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  // principal = se prestó (o se sumó al préstamo); payment = se devolvió.
+  kind          String   @db.VarChar(10)
+  date          DateTime @db.Date
+  amount        Decimal  @db.Decimal(15, 2)
+  note          String?  @db.VarChar(191)
+  // El movimiento de la cuenta, si la plata salió o entró de una.
+  transactionId String?  @unique
+  createdAt     DateTime @default(now())
+
+  @@index([loanId])
+}
+
 // Patrimonio (beta): FCI, cripto, acciones, bonos, inmuebles, vehículos y otros bienes.
 model Asset {
   id         String           @id @default(cuid())
@@ -299,6 +338,9 @@ model Budget {
   amount     Decimal   @db.Decimal(15, 2)
   // Porcentaje a partir del cual avisa.
   alertPct   Int       @default(80)
+  // Acumular: lo que sobra (o falta) de un mes pasa al siguiente, desde rolloverFrom (YYYY-MM).
+  rollover     Boolean @default(false)
+  rolloverFrom String? @db.VarChar(7)
   createdAt  DateTime  @default(now())
 
   @@unique([userId, categoryId])

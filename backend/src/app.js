@@ -38,6 +38,7 @@ app.use('/api/rates', require('./routes/rateRoutes'));
 app.use('/api/summary', require('./routes/summaryRoutes'));
 app.use('/api/recurring', require('./routes/recurringRoutes'));
 app.use('/api/goals', require('./routes/goalRoutes'));
+app.use('/api/loans', require('./routes/loanRoutes'));
 app.use('/api/assets', require('./routes/assetRoutes'));
 app.use('/api/budgets', require('./routes/budgetRoutes'));
 app.use('/api/reports', require('./routes/reportRoutes'));

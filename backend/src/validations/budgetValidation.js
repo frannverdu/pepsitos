@@ -5,6 +5,7 @@ const fields = {
   categoryId: id().allow(null, '').label('La categoría'),
   amount: money().positive().label('El monto'),
   alertPct: Joi.number().integer().min(10).max(100).label('El aviso'),
+  rollover: Joi.boolean().label('Acumular'),
 };
 
 const createBudgetSchema = Joi.object({ ...fields, amount: fields.amount.required() });

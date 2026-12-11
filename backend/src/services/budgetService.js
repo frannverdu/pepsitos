@@ -7,6 +7,8 @@ const rateService = require('./rateService');
 // total de gastos. Se comparan con lo gastado en el mes, convertido a la moneda
 // principal, igual que el resumen: las compras con tarjeta cuentan por la fecha
 // de compra y las cuotas por la fecha de cada cuota.
+// Si acumula (rollover), lo que sobra de un mes se suma al tope del siguiente y
+// lo que se pasó se resta, desde el mes en que se activó.
 
 const round2 = (n) => Math.round(n * 100) / 100;
 const HISTORY = 3;
@@ -51,13 +53,25 @@ function daysInMonth(ym) {
   return Number(lastDayOfMonth(ym).slice(8, 10));
 }
 
+// Lo que se arrastra a `month` en un presupuesto que acumula: la suma de lo que
+// sobró (o faltó, en negativo) en cada mes desde que se activó hasta el anterior.
+function carryFor(b, months, month) {
+  if (!b.rollover || !b.rolloverFrom || month <= b.rolloverFrom) return 0;
+  const amount = toNumber(b.amount);
+  let carry = 0;
+  for (let m = b.rolloverFrom; m < month; m = addMonths(m, 1)) carry += amount - spentIn(months.get(m), b.categoryId);
+  return round2(carry);
+}
+
 function serialize(b, months, month, now) {
-  const limit = toNumber(b.amount);
+  const carry = carryFor(b, months, month);
+  // El tope del mes: el monto fijo más lo que se arrastra.
+  const limit = round2(toNumber(b.amount) + carry);
   const spent = round2(spentIn(months.get(month), b.categoryId));
-  const prev = [...months.keys()].filter((m) => m < month);
+  const prev = [...months.keys()].filter((m) => m < month).slice(-HISTORY);
   const history = prev.map((m) => round2(spentIn(months.get(m), b.categoryId)));
   const withData = history.filter((x) => x > 0);
-  const pct = limit > 0 ? Math.round((spent / limit) * 1000) / 10 : 0;
+  const pct = limit > 0 ? Math.round((spent / limit) * 1000) / 10 : spent > 0 || limit < 0 ? 100 : 0;
   const remaining = round2(limit - spent);
 
   // En el mes en curso: cuánto queda por día y a cuánto se llega al ritmo actual.
@@ -79,7 +93,11 @@ function serialize(b, months, month, now) {
     name: b.category ? b.category.name : 'Total de gastos',
     parentName: b.category?.parent?.name ?? null,
     color: b.category?.color ?? b.category?.parent?.color ?? null,
-    amount: limit,
+    amount: toNumber(b.amount),
+    rollover: b.rollover,
+    rolloverFrom: b.rollover ? b.rolloverFrom : null,
+    carry,
+    limit,
     alertPct: b.alertPct,
     month,
     spent,
@@ -100,7 +118,10 @@ const INCLUDE = { category: { select: { name: true, color: true, parent: { selec
 // Presupuestos del mes con lo gastado y los 3 meses anteriores para comparar.
 async function list(prisma, user, { month = monthOf(today()), now = today() } = {}) {
   const budgets = await prisma.budget.findMany({ where: { userId: user.id }, include: INCLUDE });
-  const { months, missing } = await spending(prisma, user, addMonths(month, -HISTORY), month);
+  // Para los que acumulan hace falta lo gastado desde que se activó.
+  const starts = budgets.filter((b) => b.rollover && b.rolloverFrom && b.rolloverFrom < month).map((b) => b.rolloverFrom);
+  const from = [addMonths(month, -HISTORY), ...starts].sort()[0];
+  const { months, missing } = await spending(prisma, user, from, month);
   const items = budgets
     .map((b) => serialize(b, months, month, now))
     // El total primero; después de más usado a menos usado.
@@ -156,7 +177,10 @@ async function create(prisma, userId, data) {
   const categoryId = data.categoryId || null;
   await checkCategory(prisma, userId, categoryId);
   await checkUnique(prisma, userId, categoryId);
-  const b = await prisma.budget.create({ data: { userId, categoryId, amount: data.amount, alertPct: data.alertPct ?? 80 } });
+  const rollover = Boolean(data.rollover);
+  const b = await prisma.budget.create({
+    data: { userId, categoryId, amount: data.amount, alertPct: data.alertPct ?? 80, rollover, rolloverFrom: rollover ? monthOf(today()) : null },
+  });
   return { id: b.id };
 }
 
@@ -175,7 +199,7 @@ async function createMany(prisma, userId, items) {
 }
 
 async function update(prisma, userId, id, data) {
-  await getOwned(prisma, userId, id);
+  const current = await getOwned(prisma, userId, id);
   const patch = {};
   if (data.categoryId !== undefined) {
     patch.categoryId = data.categoryId || null;
@@ -184,6 +208,11 @@ async function update(prisma, userId, id, data) {
   }
   if (data.amount !== undefined) patch.amount = data.amount;
   if (data.alertPct !== undefined) patch.alertPct = data.alertPct;
+  // Al activarlo empieza a acumular desde este mes; al desactivarlo se pierde lo acumulado.
+  if (data.rollover !== undefined && data.rollover !== current.rollover) {
+    patch.rollover = data.rollover;
+    patch.rolloverFrom = data.rollover ? monthOf(today()) : null;
+  }
   await prisma.budget.update({ where: { id }, data: patch });
   return { id };
 }

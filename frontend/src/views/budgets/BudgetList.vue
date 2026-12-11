@@ -56,6 +56,13 @@ function hint(b) {
     if (b.perDay !== null && b.daysLeft > 1) return { text: `Quedan ${money(b.remaining, base.value)} · ${money(b.perDay, base.value)} por día`, cls: 'text-muted-color' };
     return { text: `Quedan ${money(b.remaining, base.value)}`, cls: 'text-muted-color' };
 }
+// Lo que viene del mes anterior en los que acumulan.
+function carryText(b) {
+    if (!b.rollover || !b.carry) return null;
+    return b.carry > 0
+        ? { text: `+${money(b.carry, base.value)} que sobró antes`, cls: 'text-green-600 dark:text-green-400' }
+        : { text: `−${money(-b.carry, base.value)} por pasarte antes`, cls: 'text-red-500' };
+}
 // Aviso de que, al ritmo actual, se pasa antes de fin de mes.
 const willExceed = (b) => b.status !== 'over' && b.projectedPct !== null && b.projectedPct > 100 && b.spent > 0;
 
@@ -69,11 +76,11 @@ const saving = ref(false);
 const dialogError = ref(null);
 function openNew() {
     dialogError.value = null;
-    dialog.value = { id: null, isTotal: false, categoryId: null, amount: null, alertPct: 80 };
+    dialog.value = { id: null, isTotal: false, categoryId: null, amount: null, alertPct: 80, rollover: false, wasRollover: false };
 }
 function openEdit(b) {
     dialogError.value = null;
-    dialog.value = { id: b.id, isTotal: b.categoryId === null, categoryId: b.categoryId, amount: b.amount, alertPct: b.alertPct };
+    dialog.value = { id: b.id, isTotal: b.categoryId === null, categoryId: b.categoryId, amount: b.amount, alertPct: b.alertPct, rollover: b.rollover, wasRollover: b.rollover, carry: b.carry };
 }
 // El promedio de la categoría elegida, para tener una referencia.
 const reference = computed(() => {
@@ -93,7 +100,7 @@ async function save() {
     if (!d.amount) return (dialogError.value = 'Ingresá el monto');
     saving.value = true;
     try {
-        const body = { categoryId: d.isTotal ? null : d.categoryId, amount: d.amount, alertPct: d.alertPct };
+        const body = { categoryId: d.isTotal ? null : d.categoryId, amount: d.amount, alertPct: d.alertPct, rollover: d.rollover };
         if (d.id) await apiService.updateBudget(d.id, body);
         else await apiService.createBudget(body);
         dialog.value = null;
@@ -185,8 +192,9 @@ async function createSuggested() {
                                 <div class="text-muted-color text-sm">Total de gastos · <span class="capitalize">{{ monthName(month) }}</span></div>
                                 <div class="flex items-baseline gap-2 flex-wrap mt-1">
                                     <span class="amount text-2xl font-semibold" :class="{ 'text-red-500': total.status === 'over' }">{{ money(total.spent, base) }}</span>
-                                    <span class="amount text-muted-color">de {{ money(total.amount, base) }}</span>
+                                    <span class="amount text-muted-color">de {{ money(total.limit, base) }}</span>
                                 </div>
+                                <small v-if="carryText(total)" :class="carryText(total).cls">{{ carryText(total).text }}</small>
                             </div>
                             <Button icon="pi pi-pencil" text rounded severity="secondary" aria-label="Editar" @click="openEdit(total)" />
                         </div>
@@ -207,14 +215,16 @@ async function createSuggested() {
                             <div class="flex items-center gap-2">
                                 <CatDot :color="b.color" :emoji="emojiOf(b.categoryId)" size="md" />
                                 <span class="font-semibold flex-1 truncate">{{ label(b) }}</span>
+                                <i v-if="b.rollover" class="pi pi-replay text-xs text-muted-color" v-tooltip.top="'Acumula de un mes al otro'" aria-label="Acumula" />
                                 <Tag v-if="b.status === 'over'" value="Pasado" severity="danger" />
                                 <Tag v-else-if="b.status === 'warn'" :value="`${Math.round(b.pct)}%`" severity="warn" />
                                 <Button icon="pi pi-pencil" text rounded size="small" severity="secondary" aria-label="Editar" @click.stop="openEdit(b)" />
                             </div>
                             <div class="flex items-baseline justify-between gap-2">
                                 <span class="amount text-lg font-semibold" :class="{ 'text-red-500': b.status === 'over' }">{{ money(b.spent, base) }}</span>
-                                <span class="amount text-sm text-muted-color">de {{ money(b.amount, base) }}</span>
+                                <span class="amount text-sm text-muted-color">de {{ money(b.limit, base) }}</span>
                             </div>
+                            <small v-if="carryText(b)" :class="carryText(b).cls" class="-mt-1">{{ carryText(b).text }}</small>
                             <ProgressBar :value="Math.min(b.pct, 100)" :showValue="false" style="height: 0.6rem" :pt="{ value: { style: { background: barColor(b) } } }" />
                             <div class="flex justify-between gap-2 text-sm">
                                 <span :class="hint(b).cls">{{ hint(b).text }}</span>
@@ -251,6 +261,14 @@ async function createSuggested() {
             <div class="flex flex-col gap-2">
                 <label for="b-alert">Avisar al llegar al</label>
                 <InputNumber inputId="b-alert" v-model="dialog.alertPct" suffix="%" :min="10" :max="100" showButtons :step="5" fluid />
+            </div>
+            <div class="flex flex-col gap-1">
+                <div class="flex items-center gap-2">
+                    <ToggleSwitch v-model="dialog.rollover" inputId="b-rollover" />
+                    <label for="b-rollover">Acumular de un mes al otro</label>
+                </div>
+                <small class="text-muted-color">Lo que no gastes se suma al mes siguiente; si te pasás, se descuenta.<template v-if="!dialog.wasRollover"> Empieza a contar desde este mes.</template></small>
+                <small v-if="dialog.wasRollover && !dialog.rollover && dialog.carry" class="text-orange-500">Al desactivarlo se pierde lo acumulado ({{ money(dialog.carry, base) }}).</small>
             </div>
             <Message v-if="dialogError" severity="error" size="small">{{ dialogError }}</Message>
             <div class="flex gap-2">

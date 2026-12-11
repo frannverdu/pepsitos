@@ -184,4 +184,44 @@ describeDb('Presupuestos y gastos para revisar', () => {
     expect((await api.get('/api/transactions/quick?kind=income')).body).toEqual({ categories: [], last: null });
     expect((await api.get('/api/transactions/quick?kind=transfer')).status).toBe(400);
   });
+  test('presupuesto que acumula: lo que sobra o falta pasa al mes siguiente', async () => {
+    const pets = cat('Mascotas');
+    const b = (await api.post('/api/budgets', { categoryId: pets.id, amount: 10000, rollover: true })).body;
+    let item = (await api.get('/api/budgets')).body.items.find((x) => x.id === b.id);
+    // Recién activado no arrastra nada.
+    expect(item).toMatchObject({ rollover: true, rolloverFrom: month, carry: 0, limit: 10000, amount: 10000 });
+
+    // Como si se hubiera activado hace dos meses: sobraron 6000 y después faltaron 3000.
+    await prisma.budget.update({ where: { id: b.id }, data: { rolloverFrom: addMonths(month, -2) } });
+    await spend({ amount: 4000, categoryId: cat('Alimento').id, description: 'Balanceado', date: addMonthsToDate(now, -2) });
+    await spend({ amount: 13000, categoryId: cat('Veterinaria').id, description: 'Vacunas', date: addMonthsToDate(now, -1) });
+    await spend({ amount: 2000, categoryId: cat('Alimento').id, description: 'Piedras', date: now });
+    item = (await api.get('/api/budgets')).body.items.find((x) => x.id === b.id);
+    expect(item).toMatchObject({ carry: 3000, limit: 13000, spent: 2000, remaining: 11000, status: 'ok' });
+    // Mirando el mes anterior: arrastraba 6000 y se gastaron 13000 de 16000.
+    const prev = (await api.get(`/api/budgets?month=${addMonths(month, -1)}`)).body.items.find((x) => x.id === b.id);
+    expect(prev).toMatchObject({ carry: 6000, limit: 16000, spent: 13000, remaining: 3000 });
+    // Antes de activarlo no arrastra.
+    const before = (await api.get(`/api/budgets?month=${addMonths(month, -3)}`)).body.items.find((x) => x.id === b.id);
+    expect(before).toMatchObject({ carry: 0, limit: 10000 });
+
+    // Si en total se pasó, el tope del mes baja (y puede quedar en negativo).
+    await spend({ amount: 30000, categoryId: cat('Veterinaria').id, description: 'Cirugía', date: addMonthsToDate(now, -1) });
+    item = (await api.get('/api/budgets')).body.items.find((x) => x.id === b.id);
+    expect(item).toMatchObject({ carry: -27000, limit: -17000, status: 'over', pct: 100 });
+
+    // Desactivarlo y volver a activarlo empieza de cero.
+    await api.patch(`/api/budgets/${b.id}`, { rollover: false });
+    item = (await api.get('/api/budgets')).body.items.find((x) => x.id === b.id);
+    expect(item).toMatchObject({ rollover: false, rolloverFrom: null, carry: 0, limit: 10000 });
+    await api.patch(`/api/budgets/${b.id}`, { rollover: true });
+    item = (await api.get('/api/budgets')).body.items.find((x) => x.id === b.id);
+    expect(item).toMatchObject({ rollover: true, rolloverFrom: month, carry: 0 });
+    // Cambiar otro dato no reinicia lo acumulado.
+    await prisma.budget.update({ where: { id: b.id }, data: { rolloverFrom: addMonths(month, -1) } });
+    await api.patch(`/api/budgets/${b.id}`, { amount: 50000, rollover: true });
+    item = (await api.get('/api/budgets')).body.items.find((x) => x.id === b.id);
+    expect(item).toMatchObject({ rolloverFrom: addMonths(month, -1), carry: 50000 - 43000 });
+    await api.del(`/api/budgets/${b.id}`);
+  });
 });

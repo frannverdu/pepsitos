@@ -3,9 +3,16 @@ const { toNumber } = require('../utils/money');
 const accountService = require('./accountService');
 const cardService = require('./cardService');
 const rateService = require('./rateService');
+const loanService = require('./loanService');
 const attachCategories = require('../utils/attachCategories');
 
 const round2 = (n) => Math.round(n * 100) / 100;
+
+async function loanTotals(prisma, userId, convert) {
+  const { totals } = await loanService.list(prisma, userId);
+  const sum = (list) => round2(list.reduce((s, t) => s + convert(t.amount, t.currency), 0));
+  return { owedToMe: sum(totals.owedToMe), iOwe: sum(totals.iOwe) };
+}
 
 // Resumen del mes: patrimonio, ingresos, gastos por categoría, cuentas y tarjetas.
 // Todo se convierte a la moneda principal del usuario.
@@ -93,6 +100,8 @@ async function monthly(prisma, user, month = monthOf(today())) {
     // Saldo = lo que hay en las cuentas. Lo que se debe de tarjetas va aparte
     // (cardDebt) y no se resta; el patrimonio se ve solo en su pantalla.
     netWorth: round2(assets),
+    // Préstamos pendientes, en moneda principal: lo que te deben y lo que debés.
+    loans: await loanTotals(prisma, user.id, convert),
     income: round2(income),
     expense: round2(expense),
     byCategory: [...byCategory.values()]

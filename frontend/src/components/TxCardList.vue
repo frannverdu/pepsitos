@@ -64,7 +64,7 @@ function where(t) {
                         <i v-if="t.recurringId" class="pi pi-replay text-xs text-muted-color" v-tooltip="'Gasto fijo'" />
                     </span>
                     <span class="block text-xs text-muted-color truncate">
-                        {{ [t.adjustment ? 'Ajuste' : t.kind === 'income' && t.cardId ? 'Devolución' : t.categoryName ? categoryLabel(t.categoryName, t.categoryParentName) : t.kind === 'expense' || t.kind === 'income' ? 'Sin categoría' : KIND_LABELS[t.kind], showSource ? where(t) : null].filter(Boolean).join(' · ') }}
+                        {{ [t.loanId ? 'Préstamo' : t.adjustment ? 'Ajuste' : t.kind === 'income' && t.cardId ? 'Devolución' : t.categoryName ? categoryLabel(t.categoryName, t.categoryParentName) : t.kind === 'expense' || t.kind === 'income' ? 'Sin categoría' : KIND_LABELS[t.kind], showSource ? where(t) : null].filter(Boolean).join(' · ') }}
                     </span>
                 </span>
                 <TxAmount :tx="t" :accountId="accountId" class="shrink-0" />

@@ -57,6 +57,7 @@ function transaction(t) {
     installmentTotal: t.installmentTotal,
     recurringId: t.recurringId,
     adjustment: t.adjustment ?? false,
+    loanId: t.loanId ?? null,
     note: t.note,
   };
 }

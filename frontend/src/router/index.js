@@ -19,6 +19,7 @@ const router = createRouter({
                 { path: '/presupuestos', name: 'budgets', meta: { title: 'Presupuestos' }, component: () => import('@/views/budgets/BudgetList.vue') },
                 { path: '/recurrentes', name: 'recurring', meta: { title: 'Gastos fijos' }, component: () => import('@/views/recurring/RecurringList.vue') },
                 { path: '/metas', name: 'goals', meta: { title: 'Metas de ahorro' }, component: () => import('@/views/goals/GoalList.vue') },
+                { path: '/prestamos', name: 'loans', meta: { title: 'Préstamos' }, component: () => import('@/views/loans/LoanList.vue') },
                 { path: '/patrimonio', name: 'assets', meta: { title: 'Patrimonio' }, component: () => import('@/views/assets/AssetList.vue') },
                 { path: '/mi-mes', name: 'monthly', meta: { title: 'Tu mes' }, component: () => import('@/views/monthly/MonthlyView.vue') },
                 { path: '/reportes', name: 'reports', meta: { title: 'Reportes' }, component: () => import('@/views/reports/ReportsView.vue') },

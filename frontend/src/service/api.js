@@ -116,6 +116,12 @@ export const apiService = {
     deleteGoal: (id) => request(`/goals/${id}`, { method: 'DELETE' }),
     addContribution: (id, data) => request(`/goals/${id}/contributions`, { method: 'POST', body: data }),
     deleteContribution: (id, cid) => request(`/goals/${id}/contributions/${cid}`, { method: 'DELETE' }),
+    getLoans: () => request('/loans'),
+    createLoan: (data) => request('/loans', { method: 'POST', body: data }),
+    updateLoan: (id, data) => request(`/loans/${id}`, { method: 'PATCH', body: data }),
+    deleteLoan: (id) => request(`/loans/${id}`, { method: 'DELETE' }),
+    addLoanEntry: (id, data) => request(`/loans/${id}/entries`, { method: 'POST', body: data }),
+    deleteLoanEntry: (id, eid) => request(`/loans/${id}/entries/${eid}`, { method: 'DELETE' }),
 
     // Patrimonio (beta)
     getAssets: () => request('/assets'),

@@ -121,7 +121,13 @@ const hero = computed(() => {
     return {
         netWorth: d.netWorth,
         fmt: (v) => money(v, base),
-        hint: d.cardDebt > 0 ? `En tus cuentas · tarjetas a pagar ${money(d.cardDebt, base)}` : 'En tus cuentas',
+        hint: 'En tus cuentas',
+        // Lo que no está en el saldo: deuda de tarjetas y préstamos.
+        extras: [
+            d.cardDebt > 0 ? { icon: 'pi pi-credit-card', text: `Tarjetas ${money(d.cardDebt, base)}`, to: '/tarjetas' } : null,
+            d.loans?.owedToMe > 0 ? { icon: 'pi pi-arrow-down-left', text: `Te deben ${money(d.loans.owedToMe, base)}`, to: '/prestamos' } : null,
+            d.loans?.iOwe > 0 ? { icon: 'pi pi-arrow-up-right', text: `Debés ${money(d.loans.iOwe, base)}`, to: '/prestamos' } : null
+        ].filter(Boolean),
         to: null,
         stats: [
             { label: 'Ingresos', value: d.income, icon: 'pi pi-arrow-down-left' },
@@ -173,6 +179,9 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
                     <div class="text-white/80 font-medium">Saldo</div>
                     <CountUp :value="hero.netWorth" :format="hero.fmt" class="block text-4xl sm:text-5xl font-extrabold tracking-tight mt-1" />
                     <small class="text-white/75 block mt-1">{{ hero.hint }}</small>
+                    <div v-if="hero.extras?.length" class="flex flex-wrap gap-x-3 gap-y-1 mt-1">
+                        <RouterLink v-for="x in hero.extras" :key="x.text" :to="x.to" class="hero-extra amount"><i :class="x.icon" />{{ x.text }}</RouterLink>
+                    </div>
                     <div v-if="hero.spentPct !== null" class="spent-pill mt-3">
                         <b>{{ hero.spentPct }}%</b>
                         <span>gastado de lo que entró</span>
@@ -506,5 +515,19 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
     bottom: -0.25rem;
     width: 7.5rem;
     pointer-events: none;
+}
+.hero-extra {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.8rem;
+    color: rgb(255 255 255 / 0.8);
+    text-decoration: none;
+}
+.hero-extra:hover {
+    color: #fff;
+}
+.hero-extra i {
+    font-size: 0.7rem;
 }
 </style>

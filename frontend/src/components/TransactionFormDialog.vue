@@ -7,9 +7,10 @@ import PriceHint from '@/components/PriceHint.vue';
 import AmountInput from '@/components/AmountInput.vue';
 import { useRates } from '@/service/rates';
 import { deleteWithUndo } from '@/service/undo';
-import { addMonths, CURRENCIES, fromDateStr, money, monthName, toDateStr } from '@/utils/format';
+import { addMonths, CURRENCIES, fromDateStr, money, monthName, shortDate, toDateStr } from '@/utils/format';
 import { useToast } from 'primevue/usetoast';
 import { computed, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 
 // Alta y edición de gastos, ingresos y transferencias.
 // `transaction`: el movimiento a editar. `defaults`: { cardId, accountId, kind } para el alta.
@@ -37,6 +38,14 @@ const error = ref(null);
 
 const editing = computed(() => Boolean(props.transaction));
 const isGroup = computed(() => Boolean(props.transaction?.installmentGroup));
+
+const router = useRouter();
+// Los movimientos de un préstamo se cambian desde Préstamos.
+const fromLoan = computed(() => Boolean(props.transaction?.loanId));
+function goToLoans() {
+    visible.value = false;
+    router.push('/prestamos');
+}
 
 function reset() {
     error.value = null;
@@ -281,8 +290,22 @@ function remove() {
 </script>
 
 <template>
-    <Dialog v-model:visible="visible" modal :header="editing ? (isRefund ? 'Editar devolución' : 'Editar movimiento') : 'Nuevo movimiento'" class="w-full max-w-lg" :breakpoints="{ '575px': '100vw' }">
-        <form class="flex flex-col gap-4" @submit.prevent="save">
+    <Dialog v-model:visible="visible" modal :header="fromLoan ? 'Préstamo' : editing ? (isRefund ? 'Editar devolución' : 'Editar movimiento') : 'Nuevo movimiento'" class="w-full max-w-lg" :breakpoints="{ '575px': '100vw' }">
+        <div v-if="fromLoan" class="flex flex-col gap-4">
+            <div class="flex items-center gap-3">
+                <span class="flex items-center justify-center w-10 h-10 rounded-full bg-emphasis shrink-0"><i class="pi pi-users" /></span>
+                <div class="flex-1 min-w-0">
+                    <div class="font-semibold truncate">{{ transaction.description }}</div>
+                    <div class="text-sm text-muted-color amount">{{ money(transaction.amount, transaction.currency) }} · {{ shortDate(transaction.date) }}</div>
+                </div>
+            </div>
+            <Message severity="info" size="small">Este movimiento es de un préstamo. Para cambiarlo o borrarlo, andá a Préstamos: así el saldo pendiente queda bien.</Message>
+            <div class="flex justify-end gap-2">
+                <Button label="Cerrar" severity="secondary" outlined @click="visible = false" />
+                <Button label="Ir a Préstamos" icon="pi pi-arrow-right" iconPos="right" @click="goToLoans" />
+            </div>
+        </div>
+        <form v-else class="flex flex-col gap-4" @submit.prevent="save">
             <SelectButton v-if="!editing" v-model="form.kind" :options="KINDS" optionLabel="label" optionValue="value" :allowEmpty="false" fluid />
 
             <div class="grid grid-cols-3 gap-3">
