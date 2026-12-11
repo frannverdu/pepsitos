@@ -26,7 +26,8 @@ const toast = useToast();
 const { user, setUser, setAuth } = useAuthStore();
 const { reload } = useCatalog();
 
-const tab = ref(route.query.tab && route.query.tab !== 'rates' ? route.query.tab : 'general');
+const TABS = ['general', 'categories', 'notifications', 'shortcut', 'users'];
+const tab = ref(TABS.includes(route.query.tab) ? route.query.tab : 'general');
 
 // General
 const baseCurrency = ref(user.value?.baseCurrency ?? 'ARS');
@@ -42,8 +43,6 @@ async function exportCsv() {
         toast.add({ severity: 'error', summary: err.message, life: 3000 });
     }
 }
-
-// Cotizaciones
 
 // Contraseña
 const pass = ref({ current: '', password: '', repeat: '' });

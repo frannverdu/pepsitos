@@ -13,6 +13,19 @@ import '@/assets/main.css';
 import { es } from '@/utils/locale-es';
 import Pepsitos from '@/theme/preset';
 import { keepFocusVisible } from '@/utils/keepFocusVisible';
+import { registerSW } from 'virtual:pwa-register';
+
+// App instalada: busca una versión nueva al abrirla, al volver a ella y cada
+// 30 minutos; si hay, se recarga sola (registerType 'autoUpdate').
+registerSW({
+    immediate: true,
+    onRegisteredSW(_url, reg) {
+        if (!reg) return;
+        const check = () => reg.update().catch(() => {});
+        setInterval(check, 30 * 60 * 1000);
+        document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check());
+    }
+});
 
 const app = createApp(App);
 
