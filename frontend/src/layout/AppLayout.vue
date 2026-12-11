@@ -172,7 +172,7 @@ const initials = computed(() =>
                             <i class="mt-1" :class="[iconOf(r), LEVEL[r.level]]" />
                             <span class="flex-1 min-w-0">
                                 <span class="block font-medium truncate">{{ r.title }}</span>
-                                <span class="block text-sm" :class="LEVEL[r.level]">{{ r.detail }}<template v-if="r.type !== 'budget' && r.kind !== 'cat'"> · {{ shortDate(r.date) }}</template></span>
+                                <span class="block text-sm" :class="LEVEL[r.level]">{{ r.detail }}<template v-if="!['budget', 'monthly'].includes(r.type) && r.kind !== 'cat'"> · {{ shortDate(r.date) }}</template></span>
                             </span>
                             <span class="text-sm amount text-right">
                                 <span v-for="a in r.amounts" :key="a.currency" class="block">{{ money(a.amount, a.currency) }}</span>

@@ -3,6 +3,7 @@ import MonthPicker from '@/components/MonthPicker.vue';
 import StatementTotals from '@/components/StatementTotals.vue';
 import Spot from '@/components/art/Spot.vue';
 import CountUp from '@/components/CountUp.vue';
+import Confetti from '@/components/art/Confetti.vue';
 import TrophyArt from '@/components/art/TrophyArt.vue';
 import CoinsArt from '@/components/art/CoinsArt.vue';
 import { apiService } from '@/service/api';
@@ -56,6 +57,21 @@ const greeting = computed(() => {
 });
 const lastMonth = addMonths(currentMonth(), -1);
 const lastMonthName = monthName(lastMonth).split(' ')[0].toLowerCase();
+// Del 1 al 7 se muestran grandes los logros del mes anterior (hasta que se ocultan).
+const AWARDS_KEY = `pepsitos_logros_${lastMonth}`;
+const awards = ref(null);
+const awardsHidden = ref(localStorage.getItem(AWARDS_KEY) === '1');
+if (new Date().getDate() <= 7 && !awardsHidden.value) {
+    apiService
+        .getMonthly(lastMonth)
+        .then((m) => (awards.value = m.hasData ? m : null))
+        .catch(() => {});
+}
+const showAwards = computed(() => Boolean(awards.value) && !awardsHidden.value);
+function hideAwards() {
+    localStorage.setItem(AWARDS_KEY, '1');
+    awardsHidden.value = true;
+}
 const today = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
 
 const empty = computed(() => !catalog.accounts.length && !catalog.cards.length);
@@ -175,6 +191,31 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
         </section>
         <Skeleton v-else height="12rem" border-radius="24px" />
 
+        <!-- Los primeros días del mes: los logros del mes que terminó -->
+        <section v-if="showAwards" class="awards pop-in">
+            <TrophyArt class="awards-art float" />
+            <Confetti v-if="awards.unlocked" />
+            <div class="relative z-1 flex flex-col gap-3">
+                <div class="pr-20 sm:pr-0">
+                    <div class="text-white/75 text-sm font-medium">¡Terminó {{ lastMonthName }}!</div>
+                    <div class="text-xl sm:text-2xl font-extrabold tracking-tight">
+                        <template v-if="awards.unlocked">Sacaste {{ awards.unlocked }} de {{ awards.achievements.length }} logros 🏆</template>
+                        <template v-else>Mirá cómo te fue en el mes</template>
+                    </div>
+                </div>
+                <div v-if="awards.unlocked" class="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1 medals">
+                    <div v-for="(a, i) in awards.achievements.filter((x) => x.unlocked)" :key="a.id" class="mini-medal" :style="{ animationDelay: `${0.15 + i * 0.08}s` }">
+                        <span class="disc"><i :class="a.icon" /></span>
+                        <small>{{ a.title }}</small>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <Button label="Ver tu mes" icon="pi pi-arrow-right" iconPos="right" class="awards-btn" @click="router.push({ path: '/mi-mes', query: { mes: lastMonth } })" />
+                    <Button label="Después" text class="text-white/80!" @click="hideAwards" />
+                </div>
+            </div>
+        </section>
+
         <div class="grid grid-cols-1 xl:grid-cols-5 gap-4 items-start">
             <div class="xl:col-span-3 flex flex-col gap-4 stagger">
                 <Card>
@@ -261,7 +302,7 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
             </div>
 
             <div class="xl:col-span-2 flex flex-col gap-4 stagger">
-                <router-link :to="{ path: '/mi-mes', query: { mes: lastMonth } }" class="month-banner">
+                <router-link v-if="!showAwards" :to="{ path: '/mi-mes', query: { mes: lastMonth } }" class="month-banner">
                     <TrophyArt class="w-16 shrink-0" />
                     <span class="flex-1 min-w-0">
                         <b class="block">¿Cómo te fue en {{ lastMonthName }}?</b>
@@ -350,6 +391,75 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
     .hero-stat {
         padding: 0.55rem 0.6rem;
     }
+}
+.awards {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    background: #4c1d95;
+    color: #fff;
+}
+.awards-art {
+    position: absolute;
+    right: 0.75rem;
+    top: 0.75rem;
+    width: 7rem;
+}
+@media (min-width: 640px) {
+    .awards-art {
+        width: 9rem;
+        top: 50%;
+        margin-top: -4.5rem;
+        right: 1.5rem;
+    }
+    .awards > div {
+        padding-right: 10rem;
+    }
+}
+.medals {
+    scrollbar-width: none;
+}
+.mini-medal {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 4.75rem;
+    text-align: center;
+    animation: medal-in 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.mini-medal small {
+    font-size: 0.7rem;
+    line-height: 1.15;
+    color: rgb(255 255 255 / 0.85);
+}
+.disc {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+    background: #fbbf24;
+    color: #4c1d95;
+    box-shadow: 0 0 0 4px rgb(251 191 36 / 0.25);
+}
+@keyframes medal-in {
+    from {
+        opacity: 0;
+        transform: scale(0.3) rotate(-25deg);
+    }
+}
+.awards-btn.p-button {
+    background: #fbbf24;
+    border-color: #fbbf24;
+    color: #451a03;
+}
+.awards-btn.p-button:not(:disabled):hover {
+    background: #f59e0b;
+    border-color: #f59e0b;
+    color: #451a03;
 }
 .month-banner {
     display: flex;

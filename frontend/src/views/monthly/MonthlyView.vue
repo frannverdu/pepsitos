@@ -2,6 +2,7 @@
 import CountUp from '@/components/CountUp.vue';
 import MonthPicker from '@/components/MonthPicker.vue';
 import Spot from '@/components/art/Spot.vue';
+import Confetti from '@/components/art/Confetti.vue';
 import TrophyArt from '@/components/art/TrophyArt.vue';
 import { apiService } from '@/service/api';
 import { addMonths, currentMonth, money, shortDate, shortMoney } from '@/utils/format';
@@ -102,6 +103,7 @@ const week = computed(() => {
                     </div>
                 </div>
                 <TrophyArt class="cover-art float" />
+                <Confetti v-if="data.unlocked" :key="data.month" />
             </section>
 
             <!-- Logros -->

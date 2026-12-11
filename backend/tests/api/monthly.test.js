@@ -99,6 +99,22 @@ describeDb('Tu mes', () => {
     expect(r.body.unlocked).toBe(0);
   });
 
+  test('los primeros días del mes avisa los logros del anterior', async () => {
+    const reminders = require('../../src/services/reminderService');
+    const user = await prisma.user.findFirst({ where: { email: { contains: run } } });
+    const next = addMonths(ym, 1);
+    const early = await reminders.list(prisma, user.id, `${next}-03`);
+    const item = early.find((i) => i.type === 'monthly');
+    expect(item).toMatchObject({ id: `monthly:${ym}`, link: `/mi-mes?mes=${ym}`, dismissable: true });
+    expect(item.detail).toMatch(/de 8/);
+    const late = await reminders.list(prisma, user.id, `${next}-15`);
+    expect(late.some((i) => i.type === 'monthly')).toBe(false);
+    // "Está bien": no vuelve a aparecer.
+    await reminders.dismiss(prisma, user.id, item.id);
+    const again = await reminders.list(prisma, user.id, `${next}-04`);
+    expect(again.some((i) => i.type === 'monthly')).toBe(false);
+  });
+
   test('mes inválido', async () => {
     expect((await get('/api/reports/monthly?month=2026-13')).status).toBe(400);
   });

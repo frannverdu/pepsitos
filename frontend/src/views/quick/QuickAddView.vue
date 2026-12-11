@@ -1,4 +1,5 @@
 <script setup>
+import Confetti from '@/components/art/Confetti.vue';
 import Spot from '@/components/art/Spot.vue';
 import CategorySelect from '@/components/CategorySelect.vue';
 import DescriptionInput from '@/components/DescriptionInput.vue';
@@ -175,7 +176,8 @@ function another() {
             </Message>
 
             <!-- Listo: resumen de lo cargado -->
-            <div v-else-if="saved" class="flex flex-col items-center text-center gap-3 pt-10">
+            <div v-else-if="saved" class="relative flex flex-col items-center text-center gap-3 pt-10">
+                <Confetti :count="22" />
                 <Spot name="check" class="pop" />
                 <div class="font-semibold text-lg -mb-2">¡Listo, cargado!</div>
                 <div class="text-2xl font-semibold amount">{{ money(saved.amount, saved.currency) }}</div>

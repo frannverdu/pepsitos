@@ -1,8 +1,9 @@
-const { fromDate, toDate, today } = require('../utils/dates');
+const { addMonths, fromDate, monthOf, toDate, today } = require('../utils/dates');
 const cardService = require('./cardService');
 const recurringService = require('./recurringService');
 const budgetService = require('./budgetService');
 const anomalyService = require('./anomalyService');
+const monthlyService = require('./monthlyService');
 
 // Avisos del día: resúmenes de tarjeta por vencer o vencidos, gastos fijos
 // pendientes de cargar, presupuestos cerca del tope y gastos para revisar.
@@ -11,6 +12,9 @@ const anomalyService = require('./anomalyService');
 // push se mandan una sola vez; los de tarjetas y gastos fijos siguen hasta resolverse.
 
 const DAYS_AHEAD = 5;
+// Los primeros días del mes se avisa que están los logros del mes anterior.
+const MONTHLY_DAYS = 7;
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 function addDays(date, n) {
   const d = toDate(date);
@@ -110,6 +114,25 @@ async function list(prisma, userId, now = today()) {
     });
   }
 
+  if (Number(now.slice(8, 10)) <= MONTHLY_DAYS) {
+    const prev = addMonths(monthOf(now), -1);
+    const m = await monthlyService.month(prisma, user, { month: prev, now });
+    if (m.hasData) {
+      items.push({
+        id: `monthly:${prev}`,
+        type: 'monthly',
+        level: 'info',
+        title: `Tus logros de ${MONTHS[Number(prev.slice(5, 7)) - 1]}`,
+        detail: m.unlocked ? `sacaste ${m.unlocked} de ${m.achievements.length} 🏆` : 'mirá cómo te fue',
+        date: now,
+        amounts: [],
+        link: `/mi-mes?mes=${prev}`,
+        dismissable: true,
+        unlocked: m.unlocked,
+      });
+    }
+  }
+
   const marks = await prisma.noticeMark.findMany({ where: { userId, key: { in: items.map((i) => i.id) } } });
   const dismissed = new Set(marks.filter((m) => m.dismissedAt).map((m) => m.key));
   const notified = new Set(marks.filter((m) => m.notifiedAt).map((m) => m.key));
@@ -146,4 +169,4 @@ async function markNotified(prisma, userId, items) {
   }
 }
 
-module.exports = { list, dismiss, forPush, markNotified, DAYS_AHEAD };
+module.exports = { list, dismiss, forPush, markNotified, DAYS_AHEAD, MONTHLY_DAYS };
