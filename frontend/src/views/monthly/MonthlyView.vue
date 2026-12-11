@@ -2,6 +2,7 @@
 import CountUp from '@/components/CountUp.vue';
 import MonthPicker from '@/components/MonthPicker.vue';
 import Spot from '@/components/art/Spot.vue';
+import CatDot from '@/components/CatDot.vue';
 import Confetti from '@/components/art/Confetti.vue';
 import TrophyArt from '@/components/art/TrophyArt.vue';
 import { apiService } from '@/service/api';
@@ -144,7 +145,8 @@ const week = computed(() => {
                     <template #content>
                         <ul class="list-none p-0 m-0 flex flex-col gap-3">
                             <li v-if="data.biggest" class="highlight">
-                                <span class="icon-chip text-white" :style="{ background: data.biggest.color }"><i class="pi pi-bolt" /></span>
+                                <CatDot v-if="data.biggest.emoji" :color="data.biggest.color" :emoji="data.biggest.emoji" size="lg" />
+                                <span v-else class="icon-chip text-white" :style="{ background: data.biggest.color }"><i class="pi pi-bolt" /></span>
                                 <span class="flex-1 min-w-0">
                                     <small class="text-muted-color block">El gasto más grande</small>
                                     <b class="block truncate">{{ data.biggest.description }}</b>
@@ -162,7 +164,8 @@ const week = computed(() => {
                                 <b class="amount">{{ fmt(data.topPlace.total) }}</b>
                             </li>
                             <li v-if="data.categories[0]" class="highlight">
-                                <span class="icon-chip text-white" :style="{ background: data.categories[0].color }"><i class="pi pi-tag" /></span>
+                                <CatDot v-if="data.categories[0].emoji" :color="data.categories[0].color" :emoji="data.categories[0].emoji" size="lg" />
+                                <span v-else class="icon-chip text-white" :style="{ background: data.categories[0].color }"><i class="pi pi-tag" /></span>
                                 <span class="flex-1 min-w-0">
                                     <small class="text-muted-color block">La categoría del mes</small>
                                     <b class="block truncate">{{ data.categories[0].name }}</b>
@@ -181,7 +184,7 @@ const week = computed(() => {
                         <div class="flex flex-col gap-3">
                             <div v-for="c in data.categories" :key="c.name" class="flex flex-col gap-1">
                                 <div class="flex justify-between text-sm gap-2">
-                                    <span class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full shrink-0" :style="{ background: c.color }" />{{ c.name }}</span>
+                                    <span class="flex items-center gap-2 truncate"><CatDot :color="c.color" :emoji="c.emoji" />{{ c.name }}</span>
                                     <span class="amount text-muted-color">{{ c.pct }}%</span>
                                 </div>
                                 <ProgressBar :value="c.pct" :showValue="false" style="height: 0.45rem" :pt="{ value: { style: { background: c.color } } }" />

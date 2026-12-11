@@ -18,7 +18,7 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
   - **Fechas reales**: si el banco corre el cierre de un mes, se cargan las fechas reales y las compras se reacomodan.
   - Estado de cada resumen: próximo, abierto, a pagar, vencido o pagado.
 - **Transferencias** entre cuentas, también con cambio de moneda (por ejemplo, comprar dólares).
-- **Resumen mensual**: patrimonio, ingresos, gastos y gastos por categoría (con el detalle de cada subcategoría), todo convertido a la moneda principal con las cotizaciones que cargues.
+- **Resumen mensual**: saldo, ingresos, gastos y gastos por categoría (con el detalle de cada subcategoría), todo convertido a la moneda principal con las cotizaciones que cargues.
 - **Categorías y subcategorías** (Comida › Supermercado). Las iniciales ya vienen armadas y se pueden editar.
 - **Autocompletar**: al escribir la descripción aparecen los movimientos anteriores parecidos con su categoría; al elegir uno se completan la categoría, la cuenta o tarjeta y el monto.
 - **Buscador** por descripción, nota, categoría o monto, en el mes o en todos los meses.
@@ -30,8 +30,11 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Avisos**: campanita con resúmenes por vencer y gastos fijos pendientes, y notificaciones push diarias en el celular.
 - **Importar el resumen de la tarjeta**: pegás el texto o subís el PDF; reconoce cuotas, dólares y devoluciones, sugiere la categoría según lo que cargaste antes y marca posibles duplicados. Con `ANTHROPIC_API_KEY` también lee fotos y PDF escaneados.
 - **Reportes**: ingresos, gastos y ahorro de los últimos meses, gastos por categoría mes a mes y comparación con el mes anterior y el promedio.
+- **Lo que viene**: cuánto vas a pagar de tarjetas en los próximos 6 meses (resúmenes y cuotas), cuándo vence cada una y qué meses terminás de pagar compras en cuotas. Un par de días antes del cierre te avisamos lo que lleva el resumen.
+- **Emojis por categoría**: cada categoría tiene su emoji (las iniciales ya vienen con uno) y se ve en los movimientos, el resumen, los presupuestos y la carga rápida.
+- **Tirar para actualizar**: en el celular, arrastrá hacia abajo desde arriba de todo para recargar la pantalla.
 - **Tu mes**: un resumen por mes con estadísticas (gasto por día, días sin gastar, el gasto más grande, dónde más volviste, el día de la semana que más gastás...) y logros (ahorrar el 20%, gastar menos que el mes anterior, cumplir los presupuestos, días sin gastar, etc.). Los primeros 7 días de cada mes el inicio y la campanita te muestran los logros del mes que terminó.
-- **Patrimonio (beta)**: FCI, cripto, acciones, bonos, plazos fijos, inmuebles y vehículos, con historial de valores y ganancia sobre lo invertido. Se suma al patrimonio del resumen.
+- **Patrimonio (beta)**: FCI, cripto, acciones, bonos, plazos fijos, inmuebles y vehículos, con historial de valores y ganancia sobre lo invertido. Se suma al saldo del resumen.
 - **Varios usuarios**: cada uno con sus propios datos. El administrador los crea desde Ajustes.
 - Exportación a CSV, modo oscuro y una barra inferior pensada para el celular.
 

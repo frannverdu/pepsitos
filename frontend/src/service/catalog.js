@@ -12,3 +12,11 @@ async function reload() {
 }
 
 export const useCatalog = () => ({ catalog: state, reload });
+
+// Emoji de una categoría (una subcategoría sin emoji usa el de arriba).
+export function emojiOf(id) {
+    if (!id) return null;
+    const c = state.categories.find((x) => x.id === id);
+    if (!c) return null;
+    return c.emoji || (c.parentId ? state.categories.find((x) => x.id === c.parentId)?.emoji : null) || null;
+}

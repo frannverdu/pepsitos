@@ -24,7 +24,7 @@ async function month(prisma, user, { month: ym = monthOf(today()), now = today()
     select: {
       kind: true, amount: true, currency: true, date: true, description: true, categoryId: true,
       installmentNumber: true, installmentTotal: true,
-      category: { select: { name: true, color: true, parentId: true, parent: { select: { name: true, color: true } } } },
+      category: { select: { name: true, color: true, emoji: true, parentId: true, parent: { select: { name: true, color: true, emoji: true } } } },
     },
     orderBy: { date: 'asc' },
   });
@@ -62,7 +62,13 @@ async function month(prisma, user, { month: ym = monthOf(today()), now = today()
 
     const c = r.category;
     const id = c?.parentId ?? r.categoryId ?? 'none';
-    const cat = cats.get(id) ?? { name: c?.parent?.name ?? c?.name ?? 'Sin categoría', color: c?.parent?.color ?? c?.color ?? '#94a3b8', total: 0 };
+    const cat = cats.get(id) ?? {
+      id: id === 'none' ? null : id,
+      name: c?.parent?.name ?? c?.name ?? 'Sin categoría',
+      color: c?.parent?.color ?? c?.color ?? '#94a3b8',
+      emoji: c?.parent?.emoji ?? c?.emoji ?? null,
+      total: 0,
+    };
     cat.total += v;
     cats.set(id, cat);
 
@@ -73,7 +79,7 @@ async function month(prisma, user, { month: ym = monthOf(today()), now = today()
         installments.total += v * r.installmentTotal;
       }
     } else if (!biggest || v > biggest.amount) {
-      biggest = { description: r.description || cat.name, amount: round2(v), date, category: cat.name, color: cat.color };
+      biggest = { description: r.description || cat.name, amount: round2(v), date, category: cat.name, color: cat.color, emoji: c?.emoji ?? cat.emoji };
     }
 
     if (r.description) {

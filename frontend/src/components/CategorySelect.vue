@@ -1,4 +1,5 @@
 <script setup>
+import CatDot from '@/components/CatDot.vue';
 import { useCatalog } from '@/service/catalog';
 import { groupedCategories } from '@/utils/format';
 import { computed } from 'vue';
@@ -42,16 +43,16 @@ const selected = computed(() => groups.value.flatMap((g) => g.items).find((i) =>
     >
         <template #value="{ placeholder: ph }">
             <span v-if="selected" class="flex items-center gap-2">
-                <span class="inline-block w-3 h-3 rounded-full shrink-0" :style="{ background: selected.color }" />{{ selected.fullLabel }}
+                <CatDot :color="selected.color" :emoji="selected.emoji" />{{ selected.fullLabel }}
             </span>
             <span v-else>{{ ph }}</span>
         </template>
         <template #option="{ option }">
             <span v-if="option.top" class="flex items-center gap-2 font-semibold">
-                <span class="inline-block w-3 h-3 rounded-full" :style="{ background: option.color }" />{{ option.name }}
+                <CatDot :color="option.color" :emoji="option.emoji" />{{ option.name }}
             </span>
             <span v-else class="flex items-center gap-2 pl-5">
-                <span class="inline-block w-2 h-2 rounded-full" :style="{ background: option.color }" />{{ option.name }}
+                <CatDot :color="option.color" :emoji="option.emoji" />{{ option.name }}
             </span>
         </template>
     </Select>

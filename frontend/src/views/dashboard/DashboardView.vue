@@ -2,13 +2,15 @@
 import MonthPicker from '@/components/MonthPicker.vue';
 import StatementTotals from '@/components/StatementTotals.vue';
 import Spot from '@/components/art/Spot.vue';
+import UpcomingCard from '@/components/UpcomingCard.vue';
+import CatDot from '@/components/CatDot.vue';
 import CountUp from '@/components/CountUp.vue';
 import Confetti from '@/components/art/Confetti.vue';
 import TrophyArt from '@/components/art/TrophyArt.vue';
 import CoinsArt from '@/components/art/CoinsArt.vue';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
-import { useCatalog } from '@/service/catalog';
+import { emojiOf, useCatalog } from '@/service/catalog';
 import { useReminders } from '@/service/reminders';
 import { addMonths, categoryLabel, currentMonth, money, monthName, shortDate, STATEMENT_STATUS } from '@/utils/format';
 import { computed, ref, watch } from 'vue';
@@ -172,7 +174,7 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
         <section v-if="hero" class="hero-card pop-in text-white" :class="{ 'cursor-pointer': hero.to }" @click="hero.to && router.push(hero.to)">
             <div class="relative z-1 flex flex-col gap-5">
                 <div class="pr-24 sm:pr-48">
-                    <div class="text-white/80 font-medium">Patrimonio</div>
+                    <div class="text-white/80 font-medium">Saldo</div>
                     <CountUp :value="hero.netWorth" :format="hero.fmt" class="block text-4xl sm:text-5xl font-extrabold tracking-tight mt-1" />
                     <small class="text-white/75 block mt-1">{{ hero.hint }}</small>
                     <div v-if="hero.spentPct !== null" class="spent-pill mt-3">
@@ -233,7 +235,7 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
                                     >
                                         <div class="flex justify-between gap-2 w-full">
                                             <span class="flex items-center gap-2">
-                                                <span class="w-3 h-3 rounded-full" :style="{ background: c.color }" />{{ c.name }}
+                                                <CatDot :color="c.color" :emoji="emojiOf(c.categoryId)" />{{ c.name }}
                                                 <i v-if="hasDetail(c)" class="pi text-xs text-muted-color" :class="open === c.categoryId ? 'pi-chevron-up' : 'pi-chevron-down'" />
                                             </span>
                                             <span class="amount font-semibold">{{ money(c.total, data.baseCurrency) }}</span>
@@ -311,6 +313,8 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
                     <i class="pi pi-chevron-right" />
                 </router-link>
 
+                <UpcomingCard v-if="catalog.cards.length" :currency="data?.baseCurrency" />
+
                 <Card v-if="review.length">
                     <template #title>
                         <span class="flex items-center gap-2"><i class="pi pi-eye text-orange-500" />Para revisar</span>
@@ -343,7 +347,7 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
                             <li v-for="b in topBudgets" :key="b.id">
                                 <router-link :to="{ path: '/presupuestos', query: { mes: month } }" class="flex flex-col gap-1 no-underline text-color">
                                     <div class="flex justify-between gap-2 text-sm">
-                                        <span class="truncate">{{ b.categoryId ? categoryLabel(b.name, b.parentName) : b.name }}</span>
+                                        <span class="flex items-center gap-2 min-w-0"><CatDot v-if="b.categoryId" :color="b.color" :emoji="emojiOf(b.categoryId)" /><span class="truncate">{{ b.categoryId ? categoryLabel(b.name, b.parentName) : b.name }}</span></span>
                                         <span class="amount shrink-0" :class="{ 'text-red-500': b.status === 'over' }">{{ money(b.spent, budgets.baseCurrency) }} <span class="text-muted-color">/ {{ money(b.amount, budgets.baseCurrency) }}</span></span>
                                     </div>
                                     <ProgressBar :value="Math.min(b.pct, 100)" :showValue="false" style="height: 0.4rem" :pt="{ value: { style: { background: BUDGET_COLORS[b.status] } } }" />
@@ -474,22 +478,6 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
 }
 .month-banner:hover {
     transform: translateY(-2px);
-}
-.row-link {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.6rem;
-    border-radius: 0.9rem;
-    text-decoration: none;
-    color: var(--p-text-color);
-    background: var(--p-surface-50);
-}
-.app-dark .row-link {
-    background: var(--p-surface-800);
-}
-.row-link:hover {
-    background: var(--p-content-hover-background);
 }
 .hero-art {
     position: absolute;

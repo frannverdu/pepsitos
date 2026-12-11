@@ -5,13 +5,15 @@ const budgetService = require('./budgetService');
 const anomalyService = require('./anomalyService');
 const monthlyService = require('./monthlyService');
 
-// Avisos del día: resúmenes de tarjeta por vencer o vencidos, gastos fijos
+// Avisos del día: tarjetas que cierran en unos días, resúmenes por vencer o vencidos, gastos fijos
 // pendientes de cargar, presupuestos cerca del tope y gastos para revisar.
 // Se ven en la campanita y se mandan como notificación.
 // Los de presupuestos y gastos raros se pueden descartar (`dismissable`) y por
 // push se mandan una sola vez; los de tarjetas y gastos fijos siguen hasta resolverse.
 
 const DAYS_AHEAD = 5;
+// Cuántos días antes del cierre de una tarjeta se avisa lo que lleva el resumen.
+const CLOSING_DAYS = 2;
 // Los primeros días del mes se avisa que están los logros del mes anterior.
 const MONTHLY_DAYS = 7;
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -56,6 +58,25 @@ async function list(prisma, userId, now = today()) {
         date: st.dueDate,
         amounts: owed,
         link: `/tarjetas/${card.id}/${st.month}`,
+      });
+    }
+    // Unos días antes del cierre: lo que lleva el resumen abierto, para frenar a tiempo.
+    const open = card.currentStatement;
+    const toClose = daysUntil(open.closingDate, now);
+    const spent = Object.entries(open.totals)
+      .filter(([, t]) => t.charged - t.refunded > 0)
+      .map(([currency, t]) => ({ currency, amount: Math.round((t.charged - t.refunded) * 100) / 100 }));
+    if (open.status === 'open' && toClose >= 0 && toClose <= CLOSING_DAYS && spent.length) {
+      items.push({
+        id: `closing:${card.id}:${open.month}`,
+        type: 'closing',
+        level: 'info',
+        title: `${card.name} cierra ${toClose === 0 ? 'hoy' : toClose === 1 ? 'mañana' : `en ${toClose} días`}`,
+        detail: 'lo que llevás en este resumen',
+        date: open.closingDate,
+        amounts: spent,
+        link: `/tarjetas/${card.id}/${open.month}`,
+        dismissable: true,
       });
     }
   }
@@ -169,4 +190,4 @@ async function markNotified(prisma, userId, items) {
   }
 }
 
-module.exports = { list, dismiss, forPush, markNotified, DAYS_AHEAD, MONTHLY_DAYS };
+module.exports = { list, dismiss, forPush, markNotified, DAYS_AHEAD, CLOSING_DAYS, MONTHLY_DAYS };

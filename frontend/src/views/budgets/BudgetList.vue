@@ -1,10 +1,11 @@
 <script setup>
 import Spot from '@/components/art/Spot.vue';
+import CatDot from '@/components/CatDot.vue';
 import CategorySelect from '@/components/CategorySelect.vue';
 import MonthPicker from '@/components/MonthPicker.vue';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
-import { useCatalog } from '@/service/catalog';
+import { emojiOf, useCatalog } from '@/service/catalog';
 import { useReminders } from '@/service/reminders';
 import { categoryLabel, currentMonth, money, monthName } from '@/utils/format';
 import { useConfirm } from 'primevue/useconfirm';
@@ -205,7 +206,7 @@ async function createSuggested() {
                     <template #content>
                         <div class="flex flex-col gap-2">
                             <div class="flex items-center gap-2">
-                                <span class="w-3 h-3 rounded-full shrink-0" :style="{ background: b.color || '#94a3b8' }" />
+                                <CatDot :color="b.color" :emoji="emojiOf(b.categoryId)" size="md" />
                                 <span class="font-semibold flex-1 truncate">{{ label(b) }}</span>
                                 <Tag v-if="b.status === 'over'" value="Pasado" severity="danger" />
                                 <Tag v-else-if="b.status === 'warn'" :value="`${Math.round(b.pct)}%`" severity="warn" />

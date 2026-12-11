@@ -9,6 +9,7 @@ import { money, shortDate } from '@/utils/format';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useDarkMode } from './useDarkMode';
+import { usePullToRefresh } from './usePullToRefresh';
 
 const route = useRoute();
 const router = useRouter();
@@ -80,6 +81,13 @@ onMounted(() => {
     reload().catch(() => {});
     // Refresca los datos del usuario (por ejemplo, si lo hicieron administrador).
     apiService.getMe().then(setUser).catch(() => {});
+});
+
+// Tirar para actualizar: recarga el catálogo, los avisos y vuelve a montar la pantalla.
+const refreshKey = ref(0);
+const { pull, refreshing, threshold } = usePullToRefresh(async () => {
+    await Promise.all([reload(), loadReminders()]);
+    refreshKey.value++;
 });
 
 const canAdd = computed(() => catalog.accounts.length > 0 || catalog.cards.length > 0);
@@ -183,9 +191,12 @@ const initials = computed(() =>
                 </div>
             </Popover>
 
-            <main class="px-3 sm:px-5 md:px-8 pt-1 pb-32 lg:pb-24 max-w-7xl mx-auto">
+            <div class="ptr" :class="{ spinning: refreshing, ready: pull >= threshold }" :style="{ '--pull': `${pull}px`, opacity: pull ? Math.min(1, pull / 40) : 0 }" aria-hidden="true">
+                <i class="pi" :class="refreshing ? 'pi-refresh' : 'pi-arrow-down'" :style="refreshing ? null : { transform: `rotate(${Math.min(1, pull / threshold) * 180}deg)` }" />
+            </div>
+            <main class="px-3 sm:px-5 md:px-8 pt-1 pb-32 lg:pb-24 max-w-7xl mx-auto" :class="{ pulling: pull > 0 }" :style="pull ? { transform: `translateY(${pull * 0.45}px)` } : null">
                 <router-view v-if="catalog.loaded" v-slot="{ Component }">
-                    <div :key="route.path" class="fade-up">
+                    <div :key="`${route.path}:${refreshKey}`" class="fade-up">
                         <component :is="Component" />
                     </div>
                 </router-view>
@@ -417,5 +428,48 @@ const initials = computed(() =>
 }
 .tab-active i {
     transform: translateY(-1px);
+}
+/* Tirar para actualizar */
+.ptr {
+    position: fixed;
+    left: 50%;
+    top: 0;
+    z-index: 30;
+    width: 2.5rem;
+    height: 2.5rem;
+    margin-left: -1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--p-surface-0);
+    color: var(--p-primary-color);
+    box-shadow: 0 6px 18px rgb(76 29 149 / 0.18);
+    transform: translateY(calc(var(--pull) - 1.5rem));
+    pointer-events: none;
+}
+.app-dark .ptr {
+    background: var(--p-surface-800);
+}
+.ptr i {
+    transition: transform 0.15s ease;
+}
+.ptr.ready {
+    background: var(--p-primary-color);
+    color: #fff;
+}
+.ptr.spinning i {
+    animation: ptr-spin 0.7s linear infinite;
+}
+main {
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+main.pulling {
+    transition: none;
+}
+@keyframes ptr-spin {
+    to {
+        transform: rotate(360deg);
+    }
 }
 </style>

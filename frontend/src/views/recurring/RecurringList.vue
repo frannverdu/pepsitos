@@ -1,8 +1,9 @@
 <script setup>
 import Spot from '@/components/art/Spot.vue';
+import CatDot from '@/components/CatDot.vue';
 import RecurringFormDialog from '@/components/RecurringFormDialog.vue';
 import { apiService } from '@/service/api';
-import { useCatalog } from '@/service/catalog';
+import { emojiOf, useCatalog } from '@/service/catalog';
 import { categoryLabel, daysFromToday, frequencyText, money, shortDate } from '@/utils/format';
 import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref } from 'vue';
@@ -125,7 +126,8 @@ const canAdd = computed(() => catalog.accounts.length || catalog.cards.length);
                             :class="{ 'opacity-60': !r.active }"
                             @click="open(r)"
                         >
-                            <span class="flex items-center justify-center w-10 h-10 rounded-full shrink-0 text-white" :style="{ background: r.categoryColor || '#94a3b8' }">
+                            <CatDot v-if="emojiOf(r.categoryId)" :color="r.categoryColor" :emoji="emojiOf(r.categoryId)" size="lg" />
+                            <span v-else class="flex items-center justify-center w-10 h-10 rounded-full shrink-0 text-white" :style="{ background: r.categoryColor || '#94a3b8' }">
                                 <i :class="r.cardId ? 'pi pi-credit-card' : r.kind === 'income' ? 'pi pi-arrow-down-left' : 'pi pi-wallet'" />
                             </span>
                             <span class="flex-1 min-w-0">

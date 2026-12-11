@@ -1,5 +1,7 @@
 <script setup>
+import CatDot from '@/components/CatDot.vue';
 import ColorPicker from '@/components/ColorPicker.vue';
+import EmojiPicker from '@/components/EmojiPicker.vue';
 import { apiService } from '@/service/api';
 import { useCatalog } from '@/service/catalog';
 import { COLORS } from '@/utils/format';
@@ -26,10 +28,10 @@ const tree = computed(() =>
 // Diálogo de alta/edición. `parent` para crear una subcategoría.
 const dialog = ref(null);
 function openNew(parent = null) {
-    dialog.value = { name: '', color: parent?.color ?? COLORS[0], parentId: parent?.id ?? null, parentName: parent?.name ?? null };
+    dialog.value = { name: '', color: parent?.color ?? COLORS[0], emoji: null, parentId: parent?.id ?? null, parentName: parent?.name ?? null };
 }
 function openEdit(c) {
-    dialog.value = { id: c.id, name: c.name, color: c.color, parentId: c.parentId, parentName: c.parentName };
+    dialog.value = { id: c.id, name: c.name, color: c.color, emoji: c.emoji ?? null, parentId: c.parentId, parentName: c.parentName };
 }
 const parentOptions = computed(() => catalog.categories.filter((c) => c.kind === kind.value && !c.parentId && c.id !== dialog.value?.id));
 const hasChildren = computed(() => Boolean(dialog.value?.id && catalog.categories.some((c) => c.parentId === dialog.value.id)));
@@ -37,8 +39,8 @@ const hasChildren = computed(() => Boolean(dialog.value?.id && catalog.categorie
 async function save() {
     const d = dialog.value;
     try {
-        if (d.id) await apiService.updateCategory(d.id, { name: d.name, color: d.color, parentId: d.parentId ?? null });
-        else await apiService.createCategory({ name: d.name, color: d.color, kind: kind.value, parentId: d.parentId ?? undefined });
+        if (d.id) await apiService.updateCategory(d.id, { name: d.name, color: d.color, emoji: d.emoji ?? '', parentId: d.parentId ?? null });
+        else await apiService.createCategory({ name: d.name, color: d.color, emoji: d.emoji ?? undefined, kind: kind.value, parentId: d.parentId ?? undefined });
         dialog.value = null;
         await reload();
     } catch (err) {
@@ -77,7 +79,7 @@ function remove(c) {
         <div class="flex flex-col divide-y divide-surface-200 dark:divide-surface-700 border border-surface rounded-lg">
             <div v-for="t in tree" :key="t.id" class="py-1">
                 <div class="flex items-center gap-2 px-3 py-1" :class="{ 'opacity-50': t.archived }">
-                    <span class="w-3.5 h-3.5 rounded-full shrink-0" :style="{ background: t.color }" />
+                    <CatDot :color="t.color" :emoji="t.emoji" size="md" />
                     <span class="font-semibold flex-1 min-w-0 truncate">{{ t.name }}</span>
                     <Button icon="pi pi-plus" text rounded size="small" severity="secondary" v-tooltip="'Agregar subcategoría'" aria-label="Agregar subcategoría" @click="openNew(t)" />
                     <Button icon="pi pi-pencil" text rounded size="small" severity="secondary" v-tooltip="'Editar'" aria-label="Editar" @click="openEdit(t)" />
@@ -85,7 +87,8 @@ function remove(c) {
                     <Button icon="pi pi-trash" text rounded size="small" severity="danger" v-tooltip="'Borrar'" aria-label="Borrar" @click="remove(t)" />
                 </div>
                 <div v-for="c in t.children" :key="c.id" class="flex items-center gap-2 pl-9 pr-3 py-0.5" :class="{ 'opacity-50': c.archived || t.archived }">
-                    <i class="pi pi-angle-right text-xs text-muted-color" />
+                    <CatDot v-if="c.emoji" :color="t.color" :emoji="c.emoji" />
+                    <i v-else class="pi pi-angle-right text-xs text-muted-color" />
                     <span class="flex-1 min-w-0 truncate">{{ c.name }}</span>
                     <Button icon="pi pi-pencil" text rounded size="small" severity="secondary" aria-label="Editar" @click="openEdit(c)" />
                     <Button :icon="c.archived ? 'pi pi-replay' : 'pi pi-eye-slash'" text rounded size="small" severity="secondary" :aria-label="c.archived ? 'Reactivar' : 'Archivar'" @click="toggle(c)" />
@@ -104,6 +107,11 @@ function remove(c) {
             <div v-if="!hasChildren" class="flex flex-col gap-2">
                 <label for="cat-parent">Dentro de</label>
                 <Select inputId="cat-parent" v-model="dialog.parentId" :options="parentOptions" optionLabel="name" optionValue="id" placeholder="Ninguna (es una categoría principal)" showClear fluid />
+            </div>
+            <div class="flex flex-col gap-2">
+                <label>Emoji</label>
+                <EmojiPicker v-model="dialog.emoji" />
+                <small v-if="dialog.parentId" class="text-muted-color">Si no elegís ninguno usa el de su categoría.</small>
             </div>
             <div v-if="!dialog.parentId" class="flex flex-col gap-2">
                 <label>Color</label>

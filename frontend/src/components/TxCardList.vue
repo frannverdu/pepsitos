@@ -1,5 +1,6 @@
 <script setup>
 import TxAmount from '@/components/TxAmount.vue';
+import CatDot from '@/components/CatDot.vue';
 import { categoryLabel, KIND_LABELS } from '@/utils/format';
 import { computed } from 'vue';
 
@@ -52,7 +53,8 @@ function where(t) {
                 class="flex items-center gap-3 px-4 py-3 text-left w-full border-0 bg-transparent active:bg-emphasis hover:bg-emphasis cursor-pointer text-color"
                 @click="emit('open', t)"
             >
-                <span class="flex items-center justify-center w-10 h-10 rounded-full shrink-0 text-white" :style="{ background: t.categoryColor || '#94a3b8' }">
+                <CatDot v-if="t.categoryEmoji" :color="t.categoryColor" :emoji="t.categoryEmoji" size="lg" />
+                <span v-else class="flex items-center justify-center w-10 h-10 rounded-full shrink-0 text-white" :style="{ background: t.categoryColor || '#94a3b8' }">
                     <i :class="ICONS[t.kind]" />
                 </span>
                 <span class="flex-1 min-w-0">

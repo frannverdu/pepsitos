@@ -1,5 +1,6 @@
 <script setup>
 import CardPaymentDialog from '@/components/CardPaymentDialog.vue';
+import CatDot from '@/components/CatDot.vue';
 import StatementDatesDialog from '@/components/StatementDatesDialog.vue';
 import TransactionFormDialog from '@/components/TransactionFormDialog.vue';
 import TxAmount from '@/components/TxAmount.vue';
@@ -136,7 +137,7 @@ function removePayment(p) {
                                     <Tag v-if="data.installmentTotal" :value="`${data.installmentNumber}/${data.installmentTotal}`" severity="secondary" />
                                 </span>
                                 <small v-if="data.categoryName" class="text-muted-color flex items-center gap-1">
-                                    <span class="w-2 h-2 rounded-full" :style="{ background: data.categoryColor }" />{{ categoryLabel(data.categoryName, data.categoryParentName) }}
+                                    <CatDot :color="data.categoryColor" :emoji="data.categoryEmoji" />{{ categoryLabel(data.categoryName, data.categoryParentName) }}
                                 </small>
                             </div>
                         </template>

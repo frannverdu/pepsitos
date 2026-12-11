@@ -52,6 +52,7 @@ export const apiService = {
 
     // Tarjetas y resúmenes
     getCards: () => request('/cards'),
+    getUpcoming: () => request('/cards/upcoming'),
     getCard: (id) => request(`/cards/${id}`),
     createCard: (data) => request('/cards', { method: 'POST', body: data }),
     updateCard: (id, data) => request(`/cards/${id}`, { method: 'PATCH', body: data }),

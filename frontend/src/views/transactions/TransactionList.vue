@@ -1,5 +1,6 @@
 <script setup>
 import Spot from '@/components/art/Spot.vue';
+import CatDot from '@/components/CatDot.vue';
 import MonthPicker from '@/components/MonthPicker.vue';
 import TransactionFormDialog from '@/components/TransactionFormDialog.vue';
 import CategorySelect from '@/components/CategorySelect.vue';
@@ -141,7 +142,7 @@ function open(t) {
                     </Column>
                     <Column header="Categoría">
                         <template #body="{ data }">
-                            <span v-if="data.categoryName" class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full shrink-0" :style="{ background: data.categoryColor }" />{{ categoryLabel(data.categoryName, data.categoryParentName) }}</span>
+                            <span v-if="data.categoryName" class="flex items-center gap-2"><CatDot :color="data.categoryColor" :emoji="data.categoryEmoji" />{{ categoryLabel(data.categoryName, data.categoryParentName) }}</span>
                             <span v-else-if="data.kind === 'transfer' || data.kind === 'card_payment'" class="text-muted-color">{{ KIND_LABELS[data.kind] }}</span>
                         </template>
                     </Column>

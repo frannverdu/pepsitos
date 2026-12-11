@@ -1,11 +1,12 @@
 <script setup>
 import Confetti from '@/components/art/Confetti.vue';
 import Spot from '@/components/art/Spot.vue';
+import CatDot from '@/components/CatDot.vue';
 import CategorySelect from '@/components/CategorySelect.vue';
 import DescriptionInput from '@/components/DescriptionInput.vue';
 import { apiService } from '@/service/api';
 import { checkBudget } from '@/service/budgetCheck';
-import { useCatalog } from '@/service/catalog';
+import { emojiOf, useCatalog } from '@/service/catalog';
 import { categoryLabel, money, toDateStr } from '@/utils/format';
 import { useToast } from 'primevue/usetoast';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
@@ -223,7 +224,7 @@ function another() {
                             :class="{ 'chip-on': form.categoryId === c.id }"
                             @click="pickCategory(c.id)"
                         >
-                            <span class="w-2 h-2 rounded-full shrink-0" :style="{ background: c.color || '#94a3b8' }" />{{ c.name }}
+                            <span v-if="emojiOf(c.id)" class="text-base leading-none">{{ emojiOf(c.id) }}</span><span v-else class="w-2 h-2 rounded-full shrink-0" :style="{ background: c.color || '#94a3b8' }" />{{ c.name }}
                         </button>
                         <button v-if="showSelected" type="button" class="chip chip-on" @click="otherCategory = true">{{ categoryName }}</button>
                         <button type="button" class="chip" :class="{ 'chip-on': otherCategory }" @click="otherCategory = !otherCategory">

@@ -3,6 +3,7 @@ import Spot from '@/components/art/Spot.vue';
 import CardFormDialog from '@/components/CardFormDialog.vue';
 import CreditCardFace from '@/components/CreditCardFace.vue';
 import StatementTotals from '@/components/StatementTotals.vue';
+import UpcomingCard from '@/components/UpcomingCard.vue';
 import { useCatalog } from '@/service/catalog';
 import { money } from '@/utils/format';
 import { ref } from 'vue';
@@ -50,6 +51,7 @@ const usage = (c) => (c.creditLimit ? Math.min(100, Math.max(0, Math.round((c.us
                 </div>
             </button>
         </div>
+        <UpcomingCard v-if="catalog.cards.length" class="max-w-2xl" />
         <CardFormDialog v-model:visible="dialog" />
     </div>
 </template>

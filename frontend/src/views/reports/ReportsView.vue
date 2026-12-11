@@ -1,9 +1,10 @@
 <script setup>
+import CatDot from '@/components/CatDot.vue';
 import CountUp from '@/components/CountUp.vue';
 import MonthPicker from '@/components/MonthPicker.vue';
 import { useDarkMode } from '@/layout/useDarkMode';
 import { apiService } from '@/service/api';
-import { useCatalog } from '@/service/catalog';
+import { emojiOf, useCatalog } from '@/service/catalog';
 import { currentMonth, money, monthName } from '@/utils/format';
 import { computed, ref, watch } from 'vue';
 import VueApexCharts from 'vue3-apexcharts';
@@ -176,7 +177,7 @@ const hasData = computed(() => data.value && data.value.series.some((s) => s.inc
                         <Column header="Categoría">
                             <template #body="{ data: c }">
                                 <router-link :to="{ path: '/movimientos', query: { mes: month, categoria: c.categoryId ?? undefined } }" class="flex items-center gap-2 no-underline text-color">
-                                    <span class="w-3 h-3 rounded-full shrink-0" :style="{ background: c.color }" />{{ c.name }}
+                                    <CatDot :color="c.color" :emoji="emojiOf(c.categoryId)" />{{ c.name }}
                                 </router-link>
                             </template>
                         </Column>

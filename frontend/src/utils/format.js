@@ -126,11 +126,12 @@ export function groupedCategories(categories, kind) {
     return tops.map((t) => ({
         label: kind ? t.name : `${t.name}${t.kind === 'income' ? ' (ingreso)' : ''}`,
         color: t.color,
+        emoji: t.emoji,
         items: [
-            { id: t.id, name: t.name, label: t.name, fullLabel: t.name, color: t.color, top: true },
+            { id: t.id, name: t.name, label: t.name, fullLabel: t.name, color: t.color, emoji: t.emoji, top: true },
             ...categories
                 .filter((c) => c.parentId === t.id && !c.archived)
-                .map((c) => ({ id: c.id, name: c.name, label: c.name, fullLabel: `${t.name} › ${c.name}`, color: c.color ?? t.color }))
+                .map((c) => ({ id: c.id, name: c.name, label: c.name, fullLabel: `${t.name} › ${c.name}`, color: c.color ?? t.color, emoji: c.emoji || t.emoji }))
         ]
     }));
 }

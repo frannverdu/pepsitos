@@ -1,7 +1,7 @@
 const AppError = require('../utils/AppError');
 const { toCents, fromCents } = require('../utils/money');
 const {
-  addMonths, fromDate, nextDay, statementDates, statementMonthFor, toDate, today,
+  addMonths, fromDate, monthOf, nextDay, statementDates, statementMonthFor, toDate, today,
 } = require('../utils/dates');
 const serialize = require('../utils/serialize');
 
@@ -211,7 +211,66 @@ async function setStatementDates(prisma, userId, id, month, { closingDate, dueDa
   return getStatement(prisma, userId, id, month);
 }
 
+// Lo que viene: lo que hay que pagar de las tarjetas en los próximos meses, por
+// mes de vencimiento. Junta el resumen cerrado sin pagar, el abierto y los que
+// ya tienen cuotas cargadas. Un resumen vencido cuenta en el mes actual.
+async function upcoming(prisma, userId, { now = today(), months = 6 } = {}) {
+  const cards = await prisma.card.findMany({ where: { userId, archived: false }, orderBy: { name: 'asc' } });
+  const first = monthOf(now);
+  const last = addMonths(first, months - 1);
+  const buckets = new Map();
+  for (let m = first; m <= last; m = addMonths(m, 1)) {
+    buckets.set(m, { month: m, totals: {}, installments: {}, ending: 0, cards: [] });
+  }
+  const add = (obj, cur, cents) => { obj[cur] = (obj[cur] ?? 0) + cents; };
+
+  for (const card of cards) {
+    const [overrides, totals] = await Promise.all([overridesFor(prisma, card.id), totalsByMonth(prisma, card.id)]);
+    const current = statementMonthFor(serialize.card(card), now, overrides);
+    const stMonths = [];
+    for (let m = addMonths(current, -6); m <= addMonths(current, months); m = addMonths(m, 1)) stMonths.push(m);
+    const parts = await prisma.transaction.findMany({
+      where: { cardId: card.id, kind: 'expense', installmentTotal: { gt: 1 }, statementMonth: { in: stMonths } },
+      select: { statementMonth: true, currency: true, amount: true, installmentNumber: true, installmentTotal: true },
+    });
+    for (const ym of stMonths) {
+      const info = statementInfo(card, ym, overrides, totals, now);
+      if (info.status === 'paid') continue;
+      const amounts = Object.fromEntries(Object.entries(info.totals).filter(([, t]) => t.balance > 0).map(([cur, t]) => [cur, t.balance]));
+      if (!Object.keys(amounts).length) continue;
+      const key = info.dueDate < now ? first : monthOf(info.dueDate);
+      const b = buckets.get(key);
+      if (!b) continue;
+      for (const [cur, v] of Object.entries(amounts)) add(b.totals, cur, toCents(v));
+      for (const p of parts.filter((x) => x.statementMonth === ym)) {
+        add(b.installments, p.currency, toCents(p.amount));
+        if (p.installmentNumber === p.installmentTotal) b.ending += 1;
+      }
+      // Los vencidos de una misma tarjeta van juntos, en una sola fila.
+      const prev = info.status === 'overdue' && b.cards.find((c) => c.id === card.id && c.status === 'overdue');
+      if (prev) {
+        for (const [cur, v] of Object.entries(amounts)) prev.amounts[cur] = fromCents(toCents(prev.amounts[cur] ?? 0) + toCents(v));
+        prev.count += 1;
+        continue;
+      }
+      b.cards.push({
+        id: card.id, name: card.name, color: card.color, statementMonth: ym,
+        closingDate: info.closingDate, dueDate: info.dueDate, status: info.status, amounts, count: 1,
+      });
+    }
+  }
+
+  const out = [...buckets.values()].map((b) => ({
+    ...b,
+    totals: Object.fromEntries(Object.entries(b.totals).map(([c, v]) => [c, fromCents(v)])),
+    installments: Object.fromEntries(Object.entries(b.installments).map(([c, v]) => [c, fromCents(v)])),
+    cards: b.cards.sort((x, y) => x.dueDate.localeCompare(y.dueDate)),
+  }));
+  const next = out.flatMap((b) => b.cards).filter((c) => c.status !== 'future').sort((x, y) => x.dueDate.localeCompare(y.dueDate))[0] ?? null;
+  return { months: out, next };
+}
+
 module.exports = {
   getOwned, overridesFor, totalsByMonth, statementInfo, list, get, create, update, remove,
-  listStatements, getStatement, setStatementDates, reassignStatements,
+  listStatements, getStatement, setStatementDates, reassignStatements, upcoming,
 };

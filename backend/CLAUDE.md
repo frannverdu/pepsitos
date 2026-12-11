@@ -57,3 +57,6 @@ Dos niveles: `Category.parentId` (una subcategoría no tiene hijas y es del mism
 ## Tests
 
 `npm test` (Jest). `tests/utils` son unitarios. `tests/api/flow.test.js` cubre cuentas, tarjetas y resúmenes; `tests/api/features.test.js` las funciones agregadas después. `tests/api` corre contra MySQL real en `TEST_DATABASE_URL`: hace `migrate deploy`, crea sus usuarios y los borra al final (no usa `migrate reset`).
+
+- `cardService.upcoming` (`GET /api/cards/upcoming`): lo que hay que pagar de las tarjetas en los próximos 6 meses, agrupado por mes de vencimiento (los vencidos van al mes actual, juntos por tarjeta). `reminderService` avisa `closing` los `CLOSING_DAYS` (2) días antes del cierre con lo que lleva el resumen abierto; se puede descartar.
+- `Category.emoji`: las iniciales traen uno (`DEFAULT_CATEGORIES`; la migración `category_emoji` se los pone a las que ya existían). Una subcategoría sin emoji usa el de arriba (`categoryEmoji` en los movimientos).

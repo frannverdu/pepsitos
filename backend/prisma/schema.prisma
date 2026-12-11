@@ -98,6 +98,8 @@ model Category {
   // expense | income. Una subcategoría tiene el mismo tipo que su categoría.
   kind         String
   color        String?
+  // Emoji que se muestra junto al nombre. Una subcategoría sin emoji usa el de arriba.
+  emoji        String?       @db.VarChar(16)
   archived     Boolean       @default(false)
   // Subcategoría de... (un solo nivel: una subcategoría no tiene hijas).
   parentId     String?

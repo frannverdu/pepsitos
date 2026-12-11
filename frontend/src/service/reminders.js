@@ -17,7 +17,7 @@ async function dismiss(item) {
 }
 
 // Ícono de cada tipo de aviso.
-const ICONS = { card: 'pi pi-credit-card', recurring: 'pi pi-replay', budget: 'pi pi-chart-bar', dup: 'pi pi-clone', price: 'pi pi-arrow-up', cat: 'pi pi-chart-line', big: 'pi pi-bolt', monthly: 'pi pi-trophy' };
+const ICONS = { card: 'pi pi-credit-card', recurring: 'pi pi-replay', budget: 'pi pi-chart-bar', dup: 'pi pi-clone', price: 'pi pi-arrow-up', cat: 'pi pi-chart-line', big: 'pi pi-bolt', monthly: 'pi pi-trophy', closing: 'pi pi-calendar-clock' };
 const iconOf = (r) => ICONS[r.kind ?? r.type] ?? 'pi pi-info-circle';
 
 export function useReminders() {

@@ -196,3 +196,27 @@ h3,
         transition-duration: 0.01ms !important;
     }
 }
+
+/* Fila tocable dentro de una tarjeta (cuentas, tarjetas, lo que viene). */
+.row-link {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem;
+    border-radius: 0.9rem;
+    text-decoration: none;
+    color: var(--p-text-color);
+    background: var(--p-surface-50);
+}
+.app-dark .row-link {
+    background: var(--p-surface-800);
+}
+.row-link:hover {
+    background: var(--p-content-hover-background);
+}
+
+/* El "tirar para actualizar" lo maneja la app: sin el rebote ni la recarga del navegador. */
+html,
+body {
+    overscroll-behavior-y: contain;
+}
