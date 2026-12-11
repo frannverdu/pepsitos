@@ -20,7 +20,7 @@ async function month(prisma, user, { month: ym = monthOf(today()), now = today()
   const days = Number(lastCounted.slice(8, 10));
 
   const rows = await prisma.transaction.findMany({
-    where: { userId: user.id, kind: { in: ['expense', 'income'] }, date: { gte: toDate(`${prev}-01`), lte: toDate(last) } },
+    where: { userId: user.id, kind: { in: ['expense', 'income'] }, adjustment: false, date: { gte: toDate(`${prev}-01`), lte: toDate(last) } },
     select: {
       kind: true, amount: true, currency: true, date: true, description: true, categoryId: true,
       installmentNumber: true, installmentTotal: true,

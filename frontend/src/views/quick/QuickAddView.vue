@@ -54,6 +54,7 @@ const sources = computed(() => [
 const source = computed(() => sources.value.find((s) => s.key === form.value.source) ?? null);
 const newCategory = ref(false);
 const isRefund = computed(() => Boolean(source.value?.card) && Boolean(form.value.refund));
+const isAdjustment = computed(() => Boolean(form.value.adjustment) && !isRefund.value);
 // Moneda del precio (se puede elegir) y moneda en que se cobra: la de la cuenta;
 // en tarjeta, la del precio o la de la tarjeta si la cobra en su moneda.
 const ownCurrency = computed(() => source.value?.card?.currency ?? source.value?.account?.currency ?? 'ARS');
@@ -110,6 +111,8 @@ function reset() {
         installments: 1,
         // En tarjeta: te devolvieron plata (se carga como devolución, resta del resumen).
         refund: false,
+        // Ajuste: mueve el saldo pero no cuenta como gasto ni ingreso (ej. plata perdida).
+        adjustment: false,
         date: new Date()
     };
     otherCategory.value = false;
@@ -184,16 +187,17 @@ async function save() {
     saving.value = true;
     try {
         const body = { kind: isRefund.value ? 'income' : kind.value, date: toDateStr(f.date), description: f.description, amount: f.amount };
-        if (f.categoryId && !isRefund.value) body.categoryId = f.categoryId;
+        if (f.categoryId && !isRefund.value && !isAdjustment.value) body.categoryId = f.categoryId;
+        if (isAdjustment.value) body.adjustment = true;
         if (converting.value) Object.assign(body, { amount: f.charged, originalAmount: f.amount, originalCurrency: currency.value });
         if (source.value.card) {
             Object.assign(body, { cardId: source.value.card.id, currency: chargeCurrency.value });
-            if (f.installments > 1 && !isRefund.value) body.installments = f.installments;
+            if (f.installments > 1 && !isRefund.value && !isAdjustment.value) body.installments = f.installments;
         } else {
             body.accountId = source.value.account.id;
         }
         await apiService.createTransaction(body);
-        saved.value = { amount: f.amount, currency: currency.value, charged: converting.value ? { amount: f.charged, currency: chargeCurrency.value } : null, description: f.description, category: isRefund.value ? null : categoryName.value, source: source.value.label, installments: isRefund.value ? 1 : f.installments, refund: isRefund.value };
+        saved.value = { amount: f.amount, currency: currency.value, charged: converting.value ? { amount: f.charged, currency: chargeCurrency.value } : null, description: f.description, category: isRefund.value ? null : isAdjustment.value ? 'Ajuste' : categoryName.value, source: source.value.label, installments: isRefund.value || isAdjustment.value ? 1 : f.installments, refund: isRefund.value };
         checkBudget(toast, body, catalog.categories);
         reload().catch(() => {});
         quick.value.last = { cardId: body.cardId ?? null, accountId: body.accountId ?? null, currency: form.value.currency, payIn: form.value.payIn };
@@ -291,7 +295,7 @@ function another() {
                     <PriceHint :price="autoCat.price.value" :canUse="!form.amount" @use="(l) => (form.amount = l.amount)" />
                 </div>
 
-                <div v-if="!isRefund" class="flex flex-col gap-2">
+                <div v-if="!isRefund && !isAdjustment" class="flex flex-col gap-2">
                     <span class="text-sm text-muted-color flex items-center gap-2">
                         Categoría
                         <Transition name="fade"><span v-if="autoCat.auto.value" class="auto-tag"><i class="pi pi-sparkles" /> Elegida por la descripción</span></Transition>
@@ -326,10 +330,10 @@ function another() {
                     </div>
                     <div v-if="source" class="flex flex-wrap items-center gap-2">
                         <SelectButton v-if="currencyOptions.length > 1" :modelValue="currency" :options="currencyOptions" :allowEmpty="false" size="small" @update:modelValue="(v) => (form.currency = v)" />
-                        <button v-if="source.card && kind === 'expense'" type="button" class="chip refund-chip" :class="{ 'chip-on': form.refund }" @click="form.refund = !form.refund">
+                        <button v-if="source.card && kind === 'expense' && !form.adjustment" type="button" class="chip refund-chip" :class="{ 'chip-on': form.refund }" @click="form.refund = !form.refund">
                             <i class="pi pi-replay text-xs" />Devolución
                         </button>
-                        <template v-if="source.card && kind === 'expense' && !isRefund">
+                        <template v-if="source.card && kind === 'expense' && !isRefund && !isAdjustment">
                             <button v-for="n in INSTALLMENTS" :key="n" type="button" class="chip" :class="{ 'chip-on': form.installments === n }" @click="form.installments = n">
                                 {{ n === 1 ? '1 pago' : `${n} cuotas` }}
                             </button>
@@ -357,13 +361,21 @@ function another() {
                     </div>
                 </div>
 
+                <label v-if="!isRefund" class="adjust-row" for="q-adjust">
+                    <Checkbox v-model="form.adjustment" binary inputId="q-adjust" />
+                    <span class="flex flex-col">
+                        <span class="font-medium">Es un ajuste</span>
+                        <small class="text-muted-color">{{ kind === 'income' ? 'Suma al saldo pero no cuenta como ingreso (ej. plata que encontraste).' : 'Resta del saldo pero no cuenta como gasto (ej. plata que perdiste).' }}</small>
+                    </span>
+                </label>
+
                 <Message v-if="error" severity="error" size="small">{{ error }}</Message>
                 <!-- Lugar para poder ver todo el formulario con el teclado abierto. -->
                 <div class="kp-spacer" :class="{ on: prefs.keypad && keypadOpen }" aria-hidden="true" />
 
                 <div class="fixed bottom-0 inset-x-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-surface-0/95 dark:bg-surface-900/95 backdrop-blur border-t border-surface">
                     <div class="max-w-md mx-auto">
-                        <Button type="submit" :label="isRefund ? 'Guardar devolución' : kind === 'income' ? 'Guardar ingreso' : 'Guardar gasto'" icon="pi pi-check" size="large" fluid  :loading="saving" />
+                        <Button type="submit" :label="isRefund ? 'Guardar devolución' : isAdjustment ? 'Guardar ajuste' : kind === 'income' ? 'Guardar ingreso' : 'Guardar gasto'" icon="pi pi-check" size="large" fluid  :loading="saving" />
                     </div>
                 </div>
             </form>
@@ -424,6 +436,21 @@ function another() {
 .chip-new {
     border-style: dashed;
     color: var(--p-primary-color);
+}
+.adjust-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--p-content-border-color);
+    border-radius: 1rem;
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+.adjust-row:has([data-p-checked='true']),
+.adjust-row:has(:checked) {
+    border-color: var(--p-primary-color);
+    background: color-mix(in srgb, var(--p-primary-color) 8%, transparent);
 }
 .refund-chip.chip-on {
     background: #10b981;

@@ -17,6 +17,7 @@ async function evolution(prisma, user, { months = 12, month = monthOf(today()) }
     where: {
       userId: user.id,
       kind: { in: ['expense', 'income'] },
+      adjustment: false,
       date: { gte: toDate(`${first}-01`), lte: toDate(lastDayOfMonth(month)) },
     },
     select: {

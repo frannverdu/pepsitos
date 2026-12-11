@@ -1,6 +1,7 @@
 const AppError = require('../utils/AppError');
 const { toNumber } = require('../utils/money');
 const { fromDate, toDate, today } = require('../utils/dates');
+const mepService = require('./mepService');
 
 async function list(prisma, userId) {
   const rows = await prisma.rate.findMany({ where: { userId }, orderBy: [{ date: 'desc' }, { currency: 'asc' }], take: 500 });
@@ -60,4 +61,30 @@ async function converter(prisma, userId, baseCurrency) {
   return { convert, rateFor, missing };
 }
 
-module.exports = { list, upsert, remove, converter };
+// Pasa un monto de una moneda a otra. Entre pesos y dólares usa el dólar MEP
+// (de la API, a la fecha); si no hay, o para otras monedas, las cotizaciones
+// cargadas por el usuario. Devuelve null si no se puede convertir.
+async function exchange(prisma, user, amount, from, to, date = today()) {
+  if (from === to) return amount;
+  const round = (n) => Math.round(n * 100) / 100;
+  if ((from === 'USD' && to === 'ARS') || (from === 'ARS' && to === 'USD')) {
+    const { rateAt } = await mepService.rates();
+    const m = rateAt(date, date === today());
+    if (m) return round(from === 'USD' ? amount * m : amount / m);
+  }
+  const { rateFor } = await converter(prisma, user.id, user.baseCurrency);
+  const rFrom = rateFor(from, date);
+  const rTo = rateFor(to, date);
+  if (rFrom === null || rTo === null) return null;
+  return round((amount * rFrom) / rTo);
+}
+
+// Dólar MEP del día (o la cotización del dólar cargada si la API no responde).
+async function mep(prisma, user) {
+  const cur = await mepService.getCurrent();
+  if (cur) return { rate: cur.rate, source: 'api', updatedAt: cur.updatedAt };
+  const manual = await exchange(prisma, user, 1, 'USD', 'ARS');
+  return manual ? { rate: manual, source: 'manual', updatedAt: null } : null;
+}
+
+module.exports = { list, upsert, remove, converter, exchange, mep };

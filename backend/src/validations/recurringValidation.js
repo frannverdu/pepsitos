@@ -28,6 +28,8 @@ const updateRecurringSchema = Joi.object(fields).min(1);
 
 const registerRecurringSchema = Joi.object({
   amount: money().positive().label('El monto'),
+  // Precio en otra moneda que la cuenta: lo que te cobraron en la de la cuenta.
+  charged: money().positive().label('Lo cobrado'),
   date: date().label('La fecha'),
 });
 

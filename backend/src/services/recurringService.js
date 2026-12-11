@@ -4,14 +4,15 @@ const { addMonths, dayInMonth, fromDate, monthOf, toDate, today } = require('../
 const accountService = require('./accountService');
 const cardService = require('./cardService');
 const categoryService = require('./categoryService');
+const rateService = require('./rateService');
 
 // Gastos e ingresos fijos (alquiler, sueldo, suscripciones). Los "automáticos" se
 // cargan solos al llegar la fecha; los demás quedan pendientes hasta que se
 // registran (con el monto real, si varía) o se saltean.
 
 const INCLUDE = {
-  account: { select: { name: true } },
-  card: { select: { name: true } },
+  account: { select: { name: true, currency: true } },
+  card: { select: { name: true, currency: true } },
   category: { select: { name: true, color: true, parent: { select: { name: true, color: true } } } },
 };
 
@@ -25,6 +26,8 @@ function serialize(r, now = today()) {
     currency: r.currency,
     accountId: r.accountId,
     accountName: r.account?.name ?? null,
+    // Moneda en la que se descuenta (la de la cuenta). Si es otra, se convierte al cargarlo.
+    chargeCurrency: r.accountId ? r.account?.currency ?? r.currency : r.currency,
     cardId: r.cardId,
     cardName: r.card?.name ?? null,
     categoryId: r.categoryId,
@@ -67,7 +70,10 @@ async function resolve(prisma, userId, d, current = {}) {
   if (Boolean(accountId) === Boolean(cardId)) throw new AppError('Elegí una cuenta o una tarjeta', 400);
   const out = { ...d, accountId: accountId || null, cardId: cardId || null };
   if (accountId) {
-    out.currency = (await accountService.getOwned(prisma, userId, accountId)).currency;
+    // Puede tener un precio en otra moneda (ej. suscripción en dólares pagada
+    // desde una cuenta en pesos): se convierte al cargar cada mes.
+    const account = await accountService.getOwned(prisma, userId, accountId);
+    out.currency = d.currency ?? (d.accountId !== undefined && d.accountId !== current.accountId ? account.currency : current.currency) ?? account.currency;
   } else {
     const card = await cardService.getOwned(prisma, userId, cardId);
     out.currency = d.currency ?? current.currency ?? card.currency;
@@ -156,11 +162,26 @@ async function emit(prisma, r, overrides = {}) {
   const restore = () => prisma.recurring.update({ where: { id: r.id }, data: { nextDate: r.nextDate, active: r.active } });
   let created;
   try {
+    const price = overrides.amount ?? toNumber(r.amount);
+    let amount = price;
+    let original = {};
+    if (r.accountId) {
+      // Precio en otra moneda que la cuenta: se descuenta lo cobrado (lo que se
+      // indicó al cargarlo, o convertido con el dólar MEP / tu cotización).
+      const account = await accountService.getOwned(prisma, r.userId, r.accountId);
+      if (account.currency !== r.currency) {
+        const user = await prisma.user.findUnique({ where: { id: r.userId } });
+        amount = overrides.charged ?? await rateService.exchange(prisma, user, price, r.currency, account.currency, date);
+        if (!amount) throw new AppError(`Falta la cotización de ${r.currency} para cargar ${r.description}`, 400);
+        original = { originalAmount: price, originalCurrency: r.currency };
+      }
+    }
     created = await transactionService.create(prisma, r.userId, {
       kind: r.kind,
       date,
       description: r.description,
-      amount: overrides.amount ?? toNumber(r.amount),
+      amount,
+      ...original,
       currency: r.cardId ? r.currency : undefined,
       accountId: r.accountId ?? undefined,
       cardId: r.cardId ?? undefined,
@@ -208,7 +229,12 @@ async function processDue(prisma, userId, now = today()) {
         count++;
       } catch (err) {
         // Otro pedido ya lo cargó: se sigue con lo que haya quedado.
-        if (err.statusCode !== 409) throw err;
+        if (err.statusCode === 409) {
+          // nada
+        } else if (err.statusCode === 400) {
+          // No se puede cargar solo (ej. falta la cotización): queda para después.
+          break;
+        } else throw err;
       }
       r = await prisma.recurring.findUnique({ where: { id: r.id } });
       if (!r) break;

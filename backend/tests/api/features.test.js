@@ -220,6 +220,50 @@ describeDb('Funciones nuevas contra MySQL', () => {
     }
   });
 
+  test('ajustes: mueven el saldo pero no cuentan como gasto ni ingreso', async () => {
+    const acc = (await api.post('/api/accounts', { name: 'Efectivo ajuste', currency: 'ARS', initialBalance: 10000 })).body;
+    // Una primera consulta para que se generen los gastos fijos pendientes antes de medir.
+    await api.get('/api/summary');
+    await new Promise((r) => setTimeout(r, 300));
+    const before = (await api.get('/api/summary')).body;
+    const lost = (await api.post('/api/transactions', { kind: 'expense', accountId: acc.id, amount: 2500, description: 'Se me cayó', adjustment: true, categoryId: cat('Comida').id })).body[0];
+    expect(lost.adjustment).toBe(true);
+    expect(lost.categoryId).toBeNull();
+    await api.post('/api/transactions', { kind: 'income', accountId: acc.id, amount: 500, description: 'Encontré', adjustment: true });
+    const after = (await api.get('/api/summary')).body;
+    expect(after.expense).toBe(before.expense);
+    expect(after.income).toBe(before.income);
+    const accounts = (await api.get('/api/accounts')).body;
+    expect(accounts.find((a) => a.id === acc.id).balance).toBe(8000);
+    // Se puede desmarcar: pasa a contar como gasto.
+    await api.patch(`/api/transactions/${lost.id}`, { adjustment: false });
+    expect((await api.get('/api/summary')).body.expense).toBe(before.expense + 2500);
+    // La forma de pago propuesta es la del último gasto cargado.
+    const q = (await api.get('/api/transactions/quick?kind=expense')).body;
+    expect(q.last.accountId).toBe(acc.id);
+    await api.del(`/api/accounts/${acc.id}`);
+  });
+
+  test('gasto fijo en dólares pagado desde una cuenta en pesos', async () => {
+    // USD a 1000 lo cargó el test de patrimonio; sin la API del MEP se usa esa.
+    const acc = (await api.post('/api/accounts', { name: 'Pesos fijo', currency: 'ARS', initialBalance: 100000 })).body;
+    const r = (await api.post('/api/recurring', {
+      description: 'Google One', amount: 1.99, currency: 'USD', accountId: acc.id, nextDate: today(), autoCreate: true,
+    })).body;
+    expect(r.currency).toBe('USD');
+    expect(r.chargeCurrency).toBe('ARS');
+    const txs = (await api.get(`/api/transactions?accountId=${acc.id}`)).body;
+    const t = txs.find((x) => x.description === 'Google One');
+    expect(t.currency).toBe('ARS');
+    expect(t.amount).toBe(1990);
+    expect(t.originalAmount).toBe(1.99);
+    expect(t.originalCurrency).toBe('USD');
+    const mep = (await api.get('/api/rates/mep')).body;
+    expect(mep).toEqual({ rate: 1000, source: 'manual', updatedAt: null });
+    await api.del(`/api/recurring/${r.id}`);
+    await api.del(`/api/accounts/${acc.id}`);
+  });
+
   test('reportes de evolución', async () => {
     const r = (await api.get('/api/reports/evolution?months=6')).body;
     expect(r.months.length).toBe(6);

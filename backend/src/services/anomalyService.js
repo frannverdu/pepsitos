@@ -191,7 +191,7 @@ async function detect(prisma, user, { now = today(), budgeted } = {}) {
   const { convert } = await rateService.converter(prisma, user.id, user.baseCurrency);
   const from = `${addMonths(monthOf(now), -12)}-01`;
   const raw = await prisma.transaction.findMany({
-    where: { userId: user.id, kind: 'expense', date: { gte: toDate(from), lte: toDate(now) } },
+    where: { userId: user.id, kind: 'expense', adjustment: false, date: { gte: toDate(from), lte: toDate(now) } },
     select: {
       id: true, date: true, description: true, amount: true, currency: true, accountId: true, cardId: true,
       categoryId: true, installmentGroup: true, recurringId: true,

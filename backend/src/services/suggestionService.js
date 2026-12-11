@@ -25,7 +25,7 @@ const tokens = (s) => normalize(s).split(' ').filter((w) => w.length > 1 && !STO
 // Historial agrupado por descripción normalizada.
 async function history(prisma, userId) {
   const rows = await prisma.transaction.findMany({
-    where: { userId, kind: { in: ['expense', 'income'] }, description: { not: '' } },
+    where: { userId, kind: { in: ['expense', 'income'] }, adjustment: false, description: { not: '' } },
     select: {
       description: true, kind: true, amount: true, currency: true, date: true,
       categoryId: true, accountId: true, cardId: true, installmentGroup: true,
@@ -276,9 +276,11 @@ async function quick(prisma, userId, kind = 'expense', now = new Date()) {
     select: { id: true, name: true, color: true, parent: { select: { name: true, color: true } } },
   });
   const byId = new Map(cats.map((c) => [c.id, c]));
+  // Lo último que cargó la persona (no las cuotas futuras ni lo que generan los
+  // gastos fijos), para proponer la misma cuenta o tarjeta.
   const last = await prisma.transaction.findFirst({
-    where: { userId, kind },
-    orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+    where: { userId, kind, recurringId: null, adjustment: false },
+    orderBy: [{ createdAt: 'desc' }],
     select: { accountId: true, cardId: true, currency: true },
   });
   return {

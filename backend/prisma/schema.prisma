@@ -147,6 +147,9 @@ model Transaction {
   installmentNumber Int?
   installmentTotal  Int?
   // Generado por un gasto fijo o recurrente.
+  // Ajuste: mueve el saldo (ej. plata perdida o encontrada) pero no cuenta
+  // como gasto ni ingreso en resúmenes, reportes ni presupuestos.
+  adjustment        Boolean    @default(false)
   recurringId       String?
   recurring         Recurring? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
   note              String?    @db.Text

@@ -119,6 +119,7 @@ export const apiService = {
 
     // Patrimonio (beta)
     getAssets: () => request('/assets'),
+    getMep: () => request('/rates/mep'),
     getAssetsOverview: (currency) => request(`/assets/overview${currency ? `?currency=${currency}` : ''}`),
     getAsset: (id) => request(`/assets/${id}`),
     createAsset: (data) => request('/assets', { method: 'POST', body: data }),

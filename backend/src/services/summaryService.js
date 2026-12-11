@@ -23,6 +23,7 @@ async function monthly(prisma, user, month = monthOf(today())) {
     where: {
       userId: user.id,
       kind: { in: ['expense', 'income'] },
+      adjustment: false,
       date: { gte: toDate(`${month}-01`), lte: toDate(lastDayOfMonth(month)) },
     },
     select: {

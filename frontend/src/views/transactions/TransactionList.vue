@@ -66,7 +66,7 @@ const sourceOptions = computed(() => [
 const totals = computed(() => {
     const out = {};
     for (const t of rows.value) {
-        if (t.kind !== 'expense' && t.kind !== 'income') continue;
+        if ((t.kind !== 'expense' && t.kind !== 'income') || t.adjustment) continue;
         out[t.currency] ??= { income: 0, expense: 0 };
         out[t.currency][t.kind] += t.amount;
     }
@@ -145,7 +145,8 @@ function open(t) {
                     </Column>
                     <Column header="Categoría">
                         <template #body="{ data }">
-                            <span v-if="data.kind === 'income' && data.cardId" class="text-muted-color"><i class="pi pi-replay text-xs mr-1" />Devolución</span>
+                            <span v-if="data.adjustment" class="text-muted-color"><i class="pi pi-sliders-h text-xs mr-1" />Ajuste</span>
+                            <span v-else-if="data.kind === 'income' && data.cardId" class="text-muted-color"><i class="pi pi-replay text-xs mr-1" />Devolución</span>
                             <span v-else-if="data.categoryName" class="flex items-center gap-2"><CatDot :color="data.categoryColor" :emoji="data.categoryEmoji" />{{ categoryLabel(data.categoryName, data.categoryParentName) }}</span>
                             <span v-else-if="data.kind === 'transfer' || data.kind === 'card_payment'" class="text-muted-color">{{ KIND_LABELS[data.kind] }}</span>
                         </template>

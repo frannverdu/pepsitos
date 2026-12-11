@@ -71,14 +71,17 @@ const sourceRef = computed(() => {
 });
 const card = computed(() => (sourceRef.value.type === 'card' ? catalog.cards.find((c) => c.id === sourceRef.value.id) : null));
 const account = computed(() => (sourceRef.value.type === 'acc' ? catalog.accounts.find((a) => a.id === sourceRef.value.id) : null));
-const currency = computed(() => (card.value ? form.value.currency || card.value.currency : (account.value?.currency ?? 'ARS')));
+const ownCurrency = computed(() => card.value?.currency ?? account.value?.currency ?? 'ARS');
+const currency = computed(() => form.value.currency || ownCurrency.value);
 const sourceOptions = computed(() => {
     const accounts = catalog.accounts.filter((a) => !a.archived).map((a) => ({ label: `${a.name} (${a.currency})`, value: `acc:${a.id}` }));
     if (form.value.kind === 'income') return [{ label: 'Cuentas', items: accounts }];
     const cards = catalog.cards.filter((c) => !c.archived).map((c) => ({ label: c.name, value: `card:${c.id}`, card: true }));
     return [...(cards.length ? [{ label: 'Tarjetas', items: cards }] : []), { label: 'Cuentas', items: accounts }];
 });
-const currencyOptions = computed(() => [...new Set([card.value?.currency, ...CURRENCIES].filter(Boolean))]);
+const currencyOptions = computed(() => [...new Set([ownCurrency.value, ...CURRENCIES].filter(Boolean))]);
+// Precio en otra moneda pagado desde una cuenta: se convierte al cargarlo.
+const converts = computed(() => Boolean(account.value) && currency.value !== account.value.currency);
 
 watch(
     () => form.value.kind,
@@ -120,7 +123,7 @@ async function save() {
         autoCreate: f.autoCreate,
         note: f.note
     };
-    if (card.value) body.currency = currency.value;
+    body.currency = currency.value;
     if (editing.value) body.active = f.active;
     saving.value = true;
     try {
@@ -169,8 +172,7 @@ function remove() {
                 </div>
                 <div class="flex flex-col gap-2">
                     <label for="rec-cur">Moneda</label>
-                    <Select v-if="card" inputId="rec-cur" v-model="form.currency" :options="currencyOptions" :placeholder="card.currency" fluid />
-                    <InputText v-else id="rec-cur" :modelValue="currency" disabled fluid />
+                    <Select inputId="rec-cur" :modelValue="currency" :options="currencyOptions" fluid @update:modelValue="(v) => (form.currency = v)" />
                 </div>
             </div>
 
@@ -180,7 +182,8 @@ function remove() {
                     <template #option="{ option }"><i :class="option.card ? 'pi pi-credit-card' : 'pi pi-wallet'" class="mr-2 text-muted-color" />{{ option.label }}</template>
                 </Select>
                 <small v-if="card" class="text-muted-color">Ideal para suscripciones en dólares: se cargan en la moneda que elijas.</small>
-            </div>
+                <small v-if="converts" class="text-muted-color"><i class="pi pi-sync text-xs mr-1" />Se descuenta en {{ account.currency }} con el dólar MEP del día en que se carga (o tu cotización si no se puede traer).</small>
+                </div>
 
             <div class="flex flex-col gap-2">
                 <label for="rec-cat">Categoría</label>

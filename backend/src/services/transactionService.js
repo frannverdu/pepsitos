@@ -76,7 +76,11 @@ async function create(prisma, userId, b) {
 
   if (b.kind === 'expense' || b.kind === 'income') {
     if (Boolean(b.accountId) === Boolean(b.cardId)) throw new AppError('Elegí una cuenta o una tarjeta', 400);
-    base.categoryId = await checkCategory(prisma, userId, b.categoryId, b.kind);
+    base.categoryId = b.adjustment ? null : await checkCategory(prisma, userId, b.categoryId, b.kind);
+    if (b.adjustment) {
+      if ((b.installments ?? 1) > 1) throw new AppError('Un ajuste no va en cuotas', 400);
+      base.adjustment = true;
+    }
 
     // Precio en otra moneda cobrado en la de la cuenta o tarjeta (ej. US$ 10 pagados en pesos).
     const original = (charged) => {
@@ -173,6 +177,11 @@ async function update(prisma, userId, id, data, scope = 'one') {
   const f = { ...data };
   if (f.categoryId !== undefined) {
     f.categoryId = await checkCategory(prisma, userId, f.categoryId, t.kind === 'income' ? 'income' : 'expense');
+  }
+  if (f.adjustment !== undefined) {
+    if (t.kind !== 'expense' && t.kind !== 'income') delete f.adjustment;
+    else if (f.adjustment && t.installmentGroup) throw new AppError('Una compra en cuotas no puede ser un ajuste', 400);
+    else if (f.adjustment) f.categoryId = null;
   }
   if (f.note === '') f.note = null;
   if (f.toAmount !== undefined && t.toAmount === null) delete f.toAmount;

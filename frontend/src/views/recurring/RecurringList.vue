@@ -40,6 +40,14 @@ const monthly = computed(() => {
     }
     return out;
 });
+// Con pesos y dólares, el total junto en pesos con el dólar MEP.
+const mep = ref(null);
+onMounted(() => apiService.getMep().then((m) => (mep.value = m)).catch(() => {}));
+const combined = computed(() => {
+    const curs = Object.keys(monthly.value);
+    if (curs.length < 2 || curs.some((c) => c !== 'ARS' && c !== 'USD') || !mep.value) return null;
+    return (monthly.value.ARS ?? 0) + (monthly.value.USD ?? 0) * mep.value.rate;
+});
 
 function when(r) {
     const d = daysFromToday(r.nextDate);
@@ -60,7 +68,7 @@ const registering = ref(null);
 async function register() {
     const r = registering.value;
     try {
-        await apiService.registerRecurring(r.id, { amount: r.amount, date: r.date });
+        await apiService.registerRecurring(r.id, { amount: r.amount, date: r.date, ...(r.charged ? { charged: r.charged } : {}) });
         toast.add({ severity: 'success', summary: `${r.description} cargado`, life: 2000 });
         registering.value = null;
         await Promise.all([load(), reload()]);
@@ -83,6 +91,9 @@ const canAdd = computed(() => catalog.accounts.length || catalog.cards.length);
     <div class="flex flex-col gap-4">
         <div class="page-bar">
             <span v-for="(v, cur) in monthly" :key="cur" class="stat-pill"><small>Por mes en {{ cur }}</small><b>{{ money(v, cur) }}</b></span>
+            <span v-if="combined !== null" class="stat-pill" v-tooltip.bottom="`Dólares al MEP ${money(mep.rate, 'ARS')}`">
+                <small>Total por mes ≈</small><b>{{ money(combined, 'ARS') }}</b>
+            </span>
             <div class="page-actions"><Button label="Nuevo gasto fijo" icon="pi pi-plus" :disabled="!canAdd" @click="open(null)" /></div>
         </div>
 
@@ -139,7 +150,10 @@ const canAdd = computed(() => catalog.accounts.length || catalog.cards.length);
                                     {{ frequencyText(r.frequency, r.interval) }} · {{ r.active ? `próximo ${when(r)}` : r.endDate ? `terminó el ${shortDate(r.endDate)}` : 'pausado' }} · {{ categoryLabel(r.categoryName, r.categoryParentName) }}
                                 </span>
                             </span>
-                            <span class="amount font-semibold shrink-0" :class="{ 'text-green-600 dark:text-green-400': r.kind === 'income' }">{{ r.kind === 'income' ? '+' : '' }}{{ money(r.amount, r.currency) }}</span>
+                            <span class="text-right shrink-0">
+                                <span class="block amount font-semibold" :class="{ 'text-green-600 dark:text-green-400': r.kind === 'income' }">{{ r.kind === 'income' ? '+' : '' }}{{ money(r.amount, r.currency) }}</span>
+                                <span v-if="r.chargeCurrency !== r.currency" class="block text-xs text-muted-color">se paga en {{ r.chargeCurrency }}</span>
+                            </span>
                         </button>
                     </template>
                 </Card>
@@ -154,6 +168,11 @@ const canAdd = computed(() => catalog.accounts.length || catalog.cards.length);
                     <label for="reg-amount">Monto ({{ registering.currency }})</label>
                     <InputNumber inputId="reg-amount" v-model="registering.amount" mode="decimal" locale="es-AR" :minFractionDigits="0" :maxFractionDigits="2" :min="0" fluid autofocus />
                     <small class="text-muted-color">Si este mes vino distinto, cambialo acá. El gasto fijo sigue con su monto habitual.</small>
+                </div>
+                <div v-if="registering.chargeCurrency !== registering.currency" class="flex flex-col gap-2">
+                    <label for="reg-charged">Te cobraron en {{ registering.chargeCurrency }}</label>
+                    <InputNumber inputId="reg-charged" v-model="registering.charged" mode="decimal" locale="es-AR" :minFractionDigits="0" :maxFractionDigits="2" :min="0" fluid />
+                    <small class="text-muted-color">Vacío: se calcula con el dólar MEP del día.</small>
                 </div>
                 <div class="flex justify-end gap-2">
                     <Button label="Cancelar" severity="secondary" outlined @click="registering = null" />

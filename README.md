@@ -20,10 +20,12 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Transferencias** entre cuentas, también con cambio de moneda (por ejemplo, comprar dólares).
 - **Resumen mensual**: saldo, ingresos, gastos y gastos por categoría (con el detalle de cada subcategoría), todo convertido a la moneda principal con las cotizaciones que cargues.
 - **Categorías y subcategorías** (Comida › Supermercado, Transporte › Seguro del auto). Las iniciales ya vienen armadas y se pueden editar. También se crean sin salir del gasto o ingreso: "＋ Nueva" en la carga rápida o "Crear …" al final del selector de categoría.
+- **Ajustes**: marcá "Es un ajuste" en un gasto o ingreso (ej. plata que perdiste o encontraste): mueve el saldo de la cuenta pero no cuenta como gasto ni ingreso en el resumen, los reportes ni los presupuestos.
+- **Forma de pago recordada**: al cargar un gasto o ingreso se propone la cuenta o tarjeta del último que cargaste.
 - **Devoluciones en la tarjeta**: a una tarjeta no se le cargan ingresos; si te devuelven una compra, marcá "Devolución" y se descuenta del resumen.
 - **Autocompletar**: al escribir la descripción aparecen los movimientos anteriores parecidos con su categoría; al elegir uno se completan la categoría, la cuenta o tarjeta y el monto.
 - **Buscador** por descripción, nota, categoría o monto, en el mes o en todos los meses.
-- **Gastos fijos** (alquiler, servicios, sueldo, suscripciones en dólares): se cargan solos o te avisan para cargarlos con el monto real o saltearlos.
+- **Gastos fijos** (alquiler, servicios, sueldo, suscripciones en dólares): se cargan solos o te avisan para cargarlos con el monto real o saltearlos. Una suscripción en dólares pagada desde una cuenta en pesos se descuenta en pesos con el dólar MEP del día, y el total por mes junta pesos y dólares.
 - **Presupuestos**: un tope por mes para cada categoría o para el total. Muestra cuánto queda por día y a cuánto llegás al ritmo actual, avisa al 80% y al pasarte, y los puede armar solo con tus promedios.
 - **Gastos para revisar**: detecta cobros duplicados, suscripciones o servicios que subieron, categorías con mucho más gasto que lo habitual y gastos fuera de lo normal. Cada aviso se puede descartar.
 - **Carga rápida** (`/rapido`): monto, tus categorías más usadas y el último medio de pago en una sola pantalla. En Android aparece al mantener apretado el ícono de la app (y se puede dejar como botón en la pantalla de inicio); en iPhone se arma con la app Atajos. Las instrucciones están en Ajustes → Acceso rápido.

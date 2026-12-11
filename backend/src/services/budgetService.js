@@ -26,6 +26,7 @@ async function spending(prisma, user, from, to) {
     where: {
       userId: user.id,
       kind: 'expense',
+      adjustment: false,
       date: { gte: toDate(`${from}-01`), lte: toDate(lastDayOfMonth(to)) },
     },
     select: { amount: true, currency: true, date: true, categoryId: true, category: { select: { parentId: true } } },

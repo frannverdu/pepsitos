@@ -59,7 +59,8 @@ function reset() {
             note: t.note ?? '',
             installments: 1,
             statementMonth: t.statementMonth,
-            refund: t.kind === 'income' && Boolean(t.cardId)
+            refund: t.kind === 'income' && Boolean(t.cardId),
+            adjustment: Boolean(t.adjustment)
         };
         return;
     }
@@ -84,8 +85,24 @@ function reset() {
         installments: 1,
         statementMonth: null,
         // En tarjeta no hay ingresos: lo que entra es una devolución (resta en el resumen).
-        refund: false
+        refund: false,
+        // Ajuste: mueve el saldo pero no cuenta como gasto ni ingreso.
+        adjustment: false
     };
+    // Sin cuenta o tarjeta indicada, se propone la del último gasto o ingreso.
+    if (!d.cardId && !d.accountId) {
+        const initial = form.value;
+        apiService
+            .getQuick(initial.kind === 'income' ? 'income' : 'expense')
+            .then((q) => {
+                const l = q?.last;
+                if (form.value !== initial || initial.source !== source || !l) return;
+                const key = l.cardId ? `card:${l.cardId}` : l.accountId ? `acc:${l.accountId}` : null;
+                const ok = l.cardId ? activeCards.some((c) => c.id === l.cardId) && initial.kind === 'expense' : activeAccounts.some((a) => a.id === l.accountId);
+                if (key && ok) initial.source = key;
+            })
+            .catch(() => {});
+    }
 }
 watch(visible, (v) => {
     if (!v) return;
@@ -143,6 +160,7 @@ const toAccountOptions = computed(() =>
 );
 const categoryKind = computed(() => (form.value.kind === 'income' ? 'income' : 'expense'));
 const isRefund = computed(() => Boolean(card.value) && Boolean(form.value.refund));
+const isAdjustment = computed(() => (form.value.kind === 'expense' || form.value.kind === 'income') && Boolean(form.value.adjustment) && !isRefund.value);
 // Categoría automática y último precio (solo al cargar uno nuevo).
 const autoCat = useAutoCategory(form, categoryKind, { enabled: () => !editing.value && form.value.kind !== 'transfer' });
 const currencyOptions = computed(() => [...new Set([card.value?.currency, account.value?.currency, ...CURRENCIES].filter(Boolean))]);
@@ -162,6 +180,7 @@ watch(
         if (!old || editing.value) return;
         form.value.categoryId = null;
         form.value.refund = false;
+        form.value.adjustment = false;
         if (kind === 'transfer') form.value.currency = null;
         if (kind !== 'expense' && sourceRef.value.type === 'card') {
             const first = catalog.accounts.find((a) => !a.archived);
@@ -200,6 +219,8 @@ async function save() {
                 amount: f.amount,
                 date: toDateStr(f.date)
             };
+            if (Boolean(f.adjustment) !== Boolean(props.transaction.adjustment)) body.adjustment = Boolean(f.adjustment);
+            if (isAdjustment.value) body.categoryId = null;
             if (crossCurrency.value) body.toAmount = f.toAmount;
             if (props.transaction.originalCurrency) Object.assign(body, { amount: f.charged, originalAmount: f.amount });
             if (card.value && f.statementMonth !== props.transaction.statementMonth) body.statementMonth = f.statementMonth;
@@ -210,11 +231,12 @@ async function save() {
                 Object.assign(body, { accountId: account.value?.id, toAccountId: f.toAccountId ?? undefined });
                 if (crossCurrency.value) body.toAmount = f.toAmount;
             } else {
-                if (f.categoryId && !isRefund.value) body.categoryId = f.categoryId;
+                if (f.categoryId && !isRefund.value && !isAdjustment.value) body.categoryId = f.categoryId;
+                if (isAdjustment.value) body.adjustment = true;
                 if (converting.value) Object.assign(body, { amount: f.charged, originalAmount: f.amount, originalCurrency: currency.value });
                 if (card.value) {
                     Object.assign(body, { cardId: card.value.id, currency: chargeCurrency.value });
-                    if (f.kind === 'expense' && !isRefund.value && f.installments > 1) body.installments = f.installments;
+                    if (f.kind === 'expense' && !isRefund.value && !isAdjustment.value && f.installments > 1) body.installments = f.installments;
                     if (f.statementMonth) body.statementMonth = f.statementMonth;
                 } else {
                     body.accountId = account.value?.id;
@@ -224,7 +246,7 @@ async function save() {
             checkBudget(toast, body, catalog.categories);
         }
         await reload();
-        toast.add({ severity: 'success', summary: isRefund.value && !editing.value ? 'Devolución cargada' : 'Guardado', life: 2000 });
+        toast.add({ severity: 'success', summary: isRefund.value && !editing.value ? 'Devolución cargada' : isAdjustment.value && !editing.value ? 'Ajuste cargado' : 'Guardado', life: 2000 });
         visible.value = false;
         emit('saved');
     } catch (err) {
@@ -306,7 +328,7 @@ function remove() {
                         </template>
                     </Select>
                 </div>
-                <label v-if="card && form.kind === 'expense' && !editing" class="refund-row">
+                <label v-if="card && form.kind === 'expense' && !editing && !form.adjustment" class="refund-row">
                     <Checkbox v-model="form.refund" binary inputId="tx-refund" />
                     <span class="flex-1">
                         <b class="block text-sm">Es una devolución</b>
@@ -327,17 +349,25 @@ function remove() {
                     </small>
                 </div>
                 <div v-if="card" class="grid grid-cols-2 gap-3">
-                    <div v-if="form.kind === 'expense' && !editing && !isRefund" class="flex flex-col gap-2">
+                    <div v-if="form.kind === 'expense' && !editing && !isRefund && !isAdjustment" class="flex flex-col gap-2">
                         <label for="tx-installments">Cuotas</label>
                         <Select inputId="tx-installments" v-model="form.installments" :options="INSTALLMENTS" optionLabel="label" optionValue="value" fluid />
                         <small v-if="perInstallment" class="text-muted-color">{{ form.installments }} × {{ money(perInstallment, currency) }}</small>
                     </div>
-                    <div class="flex flex-col gap-2" :class="{ 'col-span-2': form.kind !== 'expense' || editing || isRefund }">
+                    <div class="flex flex-col gap-2" :class="{ 'col-span-2': form.kind !== 'expense' || editing || isRefund || isAdjustment }">
                         <label for="tx-statement">{{ isGroup ? 'Resumen de esta cuota' : 'Resumen' }}</label>
                         <Select inputId="tx-statement" v-model="form.statementMonth" :options="statementOptions" optionLabel="label" optionValue="value" :placeholder="editing ? '' : 'Automático'" :showClear="!editing" fluid />
                     </div>
                 </div>
-                <div v-if="!isRefund" class="flex flex-col gap-2">
+                <label v-if="!isRefund && !(editing && isGroup)" class="refund-row" for="tx-adjust">
+                    <Checkbox v-model="form.adjustment" binary inputId="tx-adjust" />
+                    <span class="flex-1">
+                        <b class="block text-sm">Es un ajuste</b>
+                        <small class="text-muted-color">{{ form.kind === 'income' ? 'Suma al saldo pero no cuenta como ingreso (ej. plata que encontraste).' : 'Resta del saldo pero no cuenta como gasto (ej. plata que perdiste).' }}</small>
+                    </span>
+                    <i class="pi pi-sliders-h text-muted-color" />
+                </label>
+                <div v-if="!isRefund && !isAdjustment" class="flex flex-col gap-2">
                     <label for="tx-category" class="flex items-center gap-2">Categoría<span v-if="autoCat.auto.value" class="auto-tag"><i class="pi pi-sparkles" /> Elegida por la descripción</span></label>
                     <CategorySelect inputId="tx-category" v-model="form.categoryId" :kind="categoryKind" :keepId="transaction?.categoryId" />
                 </div>
