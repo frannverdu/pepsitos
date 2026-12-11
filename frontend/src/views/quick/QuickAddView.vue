@@ -460,9 +460,9 @@ function another() {
     color: #fff;
 }
 .chip-on {
-    background: var(--p-primary-color);
+    background: var(--p-primary-600);
     border-color: var(--p-primary-color);
-    color: var(--p-primary-contrast-color);
+    color: #fff;
 }
 .charged-box {
     display: flex;
@@ -524,7 +524,7 @@ function another() {
     height: 2.2rem;
     margin-left: 0.2rem;
     border-radius: 2px;
-    background: var(--p-primary-color);
+    background: var(--p-primary-600);
     animation: caret-blink 1s steps(1) infinite;
 }
 @keyframes caret-blink {

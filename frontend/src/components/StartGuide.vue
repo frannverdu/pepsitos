@@ -169,7 +169,7 @@ function undoSkip(s) {
     display: block;
     height: 100%;
     border-radius: inherit;
-    background: var(--p-primary-color);
+    background: var(--p-primary-600);
     transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .step {

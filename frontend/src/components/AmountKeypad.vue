@@ -64,7 +64,7 @@ const label = { back: null, done: 'Listo', '-': '−' };
     background: color-mix(in srgb, var(--p-primary-color) 9%, var(--p-content-background));
 }
 .key.done {
-    background: var(--p-primary-color);
+    background: var(--p-primary-600);
     border-color: var(--p-primary-color);
     color: #fff;
     font-size: 1rem;

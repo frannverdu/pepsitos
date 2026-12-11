@@ -17,6 +17,7 @@ const used = reactive({ add: false, edit: false, search: false });
 import { useRoute, useRouter } from 'vue-router';
 import { useDarkMode } from './useDarkMode';
 import { usePullToRefresh } from './usePullToRefresh';
+import { useEdgeBack } from './useEdgeBack';
 
 const route = useRoute();
 const router = useRouter();
@@ -93,6 +94,20 @@ onMounted(() => {
 
 // Tirar para actualizar: recarga el catálogo, los avisos y vuelve a montar la pantalla.
 const refreshKey = ref(0);
+
+// Al entrar a un detalle (p. ej. una tarjeta o un resumen) la pantalla entra desde
+// la derecha; al volver, desde la izquierda. Entre secciones del mismo nivel, solo aparece.
+const depth = (p) => p.split('/').filter(Boolean).length;
+const pageAnim = ref('page-in');
+watch(
+    () => route.path,
+    (to, from) => {
+        const a = depth(from ?? '/');
+        const b = depth(to);
+        pageAnim.value = b > a && b >= 2 ? 'page-fwd' : a >= 2 && b < a ? 'page-back' : 'page-in';
+    }
+);
+useEdgeBack(router);
 const { pull, refreshing, threshold } = usePullToRefresh(async () => {
     await Promise.all([reload(), loadReminders()]);
     refreshKey.value++;
@@ -258,7 +273,7 @@ const initials = computed(() =>
             </div>
             <main class="px-3 sm:px-5 md:px-8 pt-1 pb-32 lg:pb-24 max-w-7xl mx-auto" :class="{ pulling: pull > 0 }" :style="pull ? { transform: `translateY(${pull * 0.45}px)` } : null">
                 <router-view v-if="catalog.loaded" v-slot="{ Component }">
-                    <div :key="`${route.path}:${refreshKey}`" class="page-in">
+                    <div :key="`${route.path}:${refreshKey}`" :class="pageAnim">
                         <component :is="Component" />
                     </div>
                 </router-view>
@@ -384,7 +399,7 @@ const initials = computed(() =>
     width: 2.5rem;
     height: 2.5rem;
     border-radius: 0.85rem;
-    background: var(--p-primary-color);
+    background: var(--p-primary-600);
     color: #fff;
     font-weight: 700;
     font-size: 0.9rem;
@@ -519,7 +534,7 @@ const initials = computed(() =>
     transition: transform 0.15s ease;
 }
 .ptr.ready {
-    background: var(--p-primary-color);
+    background: var(--p-primary-600);
     color: #fff;
 }
 .ptr.spinning i {

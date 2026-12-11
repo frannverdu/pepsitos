@@ -183,7 +183,7 @@ const next = computed(() => {
     font-weight: 700;
 }
 .bar-col.on .bar {
-    background: var(--p-primary-color);
+    background: var(--p-primary-600);
 }
 @keyframes grow-up {
     from {

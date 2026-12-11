@@ -13,6 +13,7 @@ import '@/assets/main.css';
 import { es } from '@/utils/locale-es';
 import Pepsitos from '@/theme/preset';
 import { keepFocusVisible } from '@/utils/keepFocusVisible';
+import { sheetSwipe } from '@/utils/sheetSwipe';
 import { registerSW } from 'virtual:pwa-register';
 
 // App instalada: busca una versión nueva al abrirla, al volver a ella y cada
@@ -52,5 +53,6 @@ app.use(ToastService);
 app.use(ConfirmationService);
 app.directive('tooltip', Tooltip);
 keepFocusVisible();
+sheetSwipe();
 
 app.mount('#app');

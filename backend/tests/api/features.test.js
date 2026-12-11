@@ -316,9 +316,29 @@ describeDb('Funciones nuevas contra MySQL', () => {
     expect(again.items.every((i) => i.duplicateOf)).toBe(true);
 
     expect((await api.post('/api/import/preview', { cardId: card.id, statementMonth: st, text: 'nada útil' })).status).toBe(422);
-    const pdf = await api.post('/api/import/preview', { cardId: card.id, statementMonth: st, file: 'JVBERi0=', mediaType: 'application/pdf' });
-    expect(pdf.status).toBe(400);
-    expect(pdf.body.error).toMatch(/ANTHROPIC_API_KEY/);
+    // Ya no se leen archivos en el servidor: solo texto.
+    expect((await api.post('/api/import/preview', { cardId: card.id, statementMonth: st, file: 'JVBERi0=', mediaType: 'application/pdf' })).status).toBe(400);
+    expect(again).toMatchObject({ cardId: card.id, statementMonth: st, existing: 4, detected: { card: false, month: false } });
+  });
+
+  test('importar: deduce la tarjeta y el resumen del texto', async () => {
+    const other = (await api.post('/api/cards', { name: 'Mastercard BBVA', closingDay: 20, dueDay: 2, creditLimit: 500000 })).body;
+    const st = addMonths(monthOf(today()), -1);
+    const [y, m] = st.split('-');
+    const lines = [`03/${m}/${y.slice(2)} KIOSCO LA ESQUINA 2.300,00`, `08/${m}/${y.slice(2)} PEDIDOSYA 11.200,00`];
+    // Con el nombre de la tarjeta y la fecha de cierre en el texto.
+    let r = (await api.post('/api/import/preview', { text: ['RESUMEN MASTERCARD - BBVA', `CIERRE ANTERIOR 20/01/20`, `CIERRE ACTUAL 20/${m}/${y}`, ...lines].join('\n') })).body;
+    expect(r).toMatchObject({ cardId: other.id, statementMonth: st, detected: { card: true, month: true }, existing: 0 });
+    expect(r.items).toHaveLength(2);
+    // Sin cierre: el resumen donde cae el último consumo (cierra el 20, así que el 08 va en ese mes).
+    r = (await api.post('/api/import/preview', { text: ['Mastercard', ...lines].join('\n') })).body;
+    expect(r).toMatchObject({ cardId: other.id, statementMonth: st, detected: { card: true, month: true } });
+    // Si el texto no nombra ninguna tarjeta, la primera; la elegida a mano manda.
+    r = (await api.post('/api/import/preview', { text: lines.join('\n') })).body;
+    expect(r).toMatchObject({ cardId: card.id, detected: { card: false } });
+    r = (await api.post('/api/import/preview', { cardId: other.id, statementMonth: st, text: lines.join('\n') })).body;
+    expect(r).toMatchObject({ cardId: other.id, statementMonth: st, detected: { card: false, month: false } });
+    await api.del(`/api/cards/${other.id}`);
   });
 
   test('recordatorios de tarjeta y push sin configurar', async () => {

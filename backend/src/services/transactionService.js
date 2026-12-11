@@ -162,12 +162,20 @@ async function create(prisma, userId, b) {
   }]);
 }
 
-async function insert(prisma, rows) {
-  const created = await prisma.$transaction(rows.map((r) => prisma.transaction.create({
-    data: { ...r, date: toDate(r.date) },
-    include: serialize.TX_INCLUDE,
-  })));
-  return created.map(serialize.transaction);
+// Con pedidos a la vez MySQL a veces corta una de las dos transacciones por
+// bloqueo (P2034); se reintenta, porque no se llegó a guardar nada.
+async function insert(prisma, rows, tries = 3) {
+  try {
+    const created = await prisma.$transaction(rows.map((r) => prisma.transaction.create({
+      data: { ...r, date: toDate(r.date) },
+      include: serialize.TX_INCLUDE,
+    })));
+    return created.map(serialize.transaction);
+  } catch (err) {
+    if (err.code !== 'P2034' || tries <= 1) throw err;
+    await new Promise((ok) => setTimeout(ok, 20 + Math.random() * 60));
+    return insert(prisma, rows, tries - 1);
+  }
 }
 
 // Edita un movimiento. Con scope "group" la descripción, la categoría y la nota

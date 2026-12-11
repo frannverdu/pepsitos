@@ -61,6 +61,7 @@ export const apiService = {
 
     // Cuentas
     getAccounts: () => request('/accounts'),
+    getAccountTrend: () => request('/accounts/trend'),
     createAccount: (data) => request('/accounts', { method: 'POST', body: data }),
     updateAccount: (id, data) => request(`/accounts/${id}`, { method: 'PATCH', body: data }),
     deleteAccount: (id) => request(`/accounts/${id}`, { method: 'DELETE' }),
@@ -147,7 +148,6 @@ export const apiService = {
     pushTest: () => request('/reminders/push/test', { method: 'POST', body: {} }),
 
     // Importar resumen de tarjeta
-    getImportStatus: () => request('/import'),
     importPreview: (data) => request('/import/preview', { method: 'POST', body: data }),
     importCommit: (data) => request('/import/commit', { method: 'POST', body: data }),
 

@@ -132,4 +132,40 @@ function parse(text, { statementMonth, currency = 'ARS', closingDate }) {
   return items;
 }
 
-module.exports = { parse, parseLine };
+// --- Detección: de qué tarjeta y de qué cierre es el resumen ------------------
+
+const plain = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const NOISE = new Set(['tarjeta', 'credito', 'debito', 'banco', 'del', 'de', 'la', 'el', 'mi', 'nueva', 'card']);
+
+// "CIERRE ACTUAL 20/11/26", "Fecha de cierre: 20-Nov-26", "CIERRE 20 NOV 26" (no "cierre anterior").
+const CLOSING_RE = new RegExp(
+  `cierre(?!\\s+anterior)(?:\\s+actual)?\\s*:?\\s*(\\d{1,2})[\\s\\-./]+(\\d{1,2}|${MONTH_NAMES})\\.?[\\s\\-./]+(\\d{2,4})`,
+  'i',
+);
+
+function closingDate(text) {
+  const m = plain(text).match(CLOSING_RE);
+  if (!m) return null;
+  const d = Number(m[1]);
+  const mo = /^\d+$/.test(m[2]) ? Number(m[2]) : MONTHS[m[2]];
+  let y = Number(m[3]);
+  if (y < 100) y += 2000;
+  if (!mo || mo > 12 || !d || d > 31) return null;
+  return `${y}-${pad(mo)}-${pad(d)}`;
+}
+
+// La tarjeta cuyo nombre aparece más en el texto ("Visa Galicia" con "VISA" y
+// "GALICIA"). Si ninguna aparece o hay empate, null.
+function cardFor(text, cards) {
+  const words = new Set(plain(text).split(/[^a-z0-9]+/).filter(Boolean));
+  const scored = cards.map((c) => {
+    const tokens = [...new Set(plain(c.name).split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !NOISE.has(w)))];
+    // "Master" en el nombre cuenta con "MASTERCARD" en el resumen, y al revés.
+    const hit = (t) => words.has(t) || [...words].some((w) => w.length >= 4 && (w.startsWith(t) || t.startsWith(w)));
+    return { card: c, score: tokens.filter(hit).length };
+  }).sort((a, b) => b.score - a.score);
+  if (!scored.length || scored[0].score === 0 || scored[1]?.score === scored[0].score) return null;
+  return scored[0].card;
+}
+
+module.exports = { parse, parseLine, closingDate, cardFor };

@@ -1,117 +1,19 @@
 const AppError = require('../utils/AppError');
 const { toCents } = require('../utils/money');
-const { addMonthsToDate } = require('../utils/dates');
 const cardService = require('./cardService');
 const transactionService = require('./transactionService');
 const { categorize, keywordCategory, normalize } = require('./suggestionService');
 const statementParser = require('./statementParser');
+const { addMonthsToDate, monthOf, statementMonthFor, today } = require('../utils/dates');
+const serialize = require('../utils/serialize');
 
-// Importar un resumen de tarjeta: se lee (texto pegado o, con ANTHROPIC_API_KEY,
-// un PDF o una foto), se arma una vista previa con categoría sugerida y posibles
+// Importar un resumen de tarjeta: del texto (pegado o sacado del PDF en el
+// navegador) se arma una vista previa con categoría sugerida y posibles
 // duplicados, y lo que el usuario confirma se carga en el resumen elegido.
+// Si no se elige tarjeta o resumen, se deducen del texto (nombre de la tarjeta
+// y fecha de cierre, o la fecha del último consumo).
 
-const MODEL = 'claude-opus-5-5';
-
-
-const aiEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY);
-
-async function prepare(prisma, userId, { cardId, statementMonth }) {
-  const card = await cardService.getOwned(prisma, userId, cardId);
-  const overrides = await cardService.overridesFor(prisma, card.id);
-  return { card, overrides, statementMonth };
-}
-
-function parseText(card, statementMonth, overrides, text) {
-  const closingDate = overrides[statementMonth]?.closingDate;
-  return statementParser.parse(text, { statementMonth, currency: card.currency, closingDate });
-}
-
-// --- Lectura con Claude (PDF o foto) ----------------------------------------
-
-const ITEM_SCHEMA = {
-  type: 'object',
-  properties: {
-    items: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          date: { type: 'string', description: 'Fecha de la compra, YYYY-MM-DD' },
-          description: { type: 'string' },
-          amount: { type: 'number', description: 'Monto positivo de esta línea (de la cuota, si es en cuotas)' },
-          currency: { type: 'string', enum: ['ARS', 'USD'] },
-          kind: { type: 'string', enum: ['expense', 'refund'] },
-          installmentNumber: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
-          installmentTotal: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
-        },
-        required: ['date', 'description', 'amount', 'currency', 'kind', 'installmentNumber', 'installmentTotal'],
-        additionalProperties: false,
-      },
-    },
-  },
-  required: ['items'],
-  additionalProperties: false,
-};
-
-const SYSTEM = `Extraés los consumos de resúmenes de tarjetas de crédito argentinas.
-Devolvé una línea por cada consumo, cuota, impuesto, cargo o devolución del período.
-No incluyas pagos del titular ("SU PAGO", "PAGO EN PESOS"), saldos anteriores, totales, límites ni tasas.
-Los montos en formato argentino usan punto para miles y coma para decimales (12.345,67 = 12345.67).
-Si la línea está en la columna de dólares o dice USD/U$S, la moneda es USD; si no, ARS.
-Para compras en cuotas ("C.03/06", "Cuota 3/6", "03/06") poné el número de cuota y el total, y el monto de esa cuota.
-Las devoluciones, bonificaciones y montos negativos van con kind "refund" y monto positivo.
-Si una línea no tiene fecha (impuestos, sellos, IVA), usá la fecha de cierre del resumen.
-Limpiá la descripción: sin números de cupón ni de comprobante, pero con el nombre del comercio completo.`;
-
-async function readWithClaude({ data, mediaType, statementMonth, closingDate }) {
-  if (!aiEnabled()) throw new AppError('Para leer PDF o fotos hay que configurar ANTHROPIC_API_KEY en el servidor. Podés pegar el texto del resumen.', 400);
-  const Anthropic = require('@anthropic-ai/sdk');
-  const client = new Anthropic();
-  const source = mediaType === 'application/pdf'
-    ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } }
-    : { type: 'image', source: { type: 'base64', media_type: mediaType, data } };
-
-  let message;
-  try {
-    // Con fallbacks "default", si el modelo rechaza el pedido lo retoma otro modelo.
-    message = await client.beta.messages.stream({
-      model: MODEL,
-      max_tokens: 64000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: ITEM_SCHEMA } },
-      system: SYSTEM,
-      messages: [{
-        role: 'user',
-        content: [
-          source,
-          { type: 'text', text: `Resumen con cierre en ${statementMonth} (fecha de cierre ${closingDate}). Extraé los consumos.` },
-        ],
-      }],
-    }).finalMessage();
-  } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError) throw new AppError('La ANTHROPIC_API_KEY del servidor no es válida', 502);
-    if (err instanceof Anthropic.RateLimitError) throw new AppError('El servicio de lectura está saturado, probá en un rato', 503);
-    if (err instanceof Anthropic.BadRequestError) throw new AppError('No se pudo leer el archivo (¿está dañado o es muy grande?)', 400);
-    if (err instanceof Anthropic.APIError) throw new AppError(`Error al leer el resumen (${err.status ?? 'sin conexión'})`, 502);
-    throw err;
-  }
-  if (message.stop_reason === 'refusal') throw new AppError('No se pudo leer este archivo', 422);
-  if (message.stop_reason === 'max_tokens') throw new AppError('El resumen es demasiado largo para leerlo de una vez', 422);
-  const text = message.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
-  let parsed;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    throw new AppError('No se pudo interpretar la lectura del resumen', 502);
-  }
-  return parsed.items.filter((i) => /^\d{4}-\d{2}-\d{2}$/.test(i.date) && i.amount > 0 && i.description);
-}
-
-// --- Vista previa -------------------------------------------------------------
-
-
-// Movimientos del resumen ya cargados que coinciden con una línea (mismo monto y moneda).
+// Movimientos del resumen ya cargados, para marcar duplicados (mismo monto y moneda).
 async function existingFor(prisma, card, statementMonth) {
   const rows = await prisma.transaction.findMany({
     where: { cardId: card.id, statementMonth, kind: { in: ['expense', 'income'] } },
@@ -120,12 +22,40 @@ async function existingFor(prisma, card, statementMonth) {
   return rows.map((r) => ({ ...r, cents: toCents(r.amount), norm: normalize(r.description) }));
 }
 
+// Elige la tarjeta (la pedida, la que nombra el texto o la única) y el resumen.
+async function target(prisma, userId, { cardId, statementMonth, text }) {
+  const detected = { card: false, month: false };
+  let card;
+  if (cardId) {
+    card = await cardService.getOwned(prisma, userId, cardId);
+  } else {
+    const cards = await prisma.card.findMany({ where: { userId, archived: false }, orderBy: { createdAt: 'asc' } });
+    if (!cards.length) throw new AppError('Primero cargá una tarjeta', 400);
+    card = statementParser.cardFor(text, cards);
+    detected.card = Boolean(card);
+    card ??= cards[0];
+  }
+  const overrides = await cardService.overridesFor(prisma, card.id);
+  if (!statementMonth) {
+    const closing = statementParser.closingDate(text);
+    if (closing) {
+      statementMonth = monthOf(closing);
+    } else {
+      // Sin fecha de cierre: el resumen donde cae el último consumo.
+      const items = statementParser.parse(text, { statementMonth: monthOf(today()), currency: card.currency });
+      const last = items.map((i) => i.date).filter((d) => d <= today()).sort().at(-1);
+      statementMonth = last ? statementMonthFor(serialize.card(card), last, overrides) : null;
+    }
+    detected.month = Boolean(statementMonth);
+    statementMonth ??= statementMonthFor(serialize.card(card), today(), overrides);
+  }
+  return { card, overrides, statementMonth, detected };
+}
+
 async function preview(prisma, userId, body) {
-  const { card, overrides, statementMonth } = await prepare(prisma, userId, body);
-  const closingDate = overrides[statementMonth]?.closingDate ?? `${statementMonth}-${String(card.closingDay).padStart(2, '0')}`;
-  const raw = body.text
-    ? parseText(card, statementMonth, overrides, body.text)
-    : await readWithClaude({ data: body.file, mediaType: body.mediaType, statementMonth, closingDate });
+  const { card, overrides, statementMonth, detected } = await target(prisma, userId, body);
+  const closingDate = overrides[statementMonth]?.closingDate;
+  const raw = statementParser.parse(body.text, { statementMonth, currency: card.currency, closingDate });
   if (!raw.length) throw new AppError('No se encontraron consumos. Revisá que el texto tenga fecha, descripción y monto en cada línea.', 422);
 
   const [suggestions, keyword, existing] = await Promise.all([
@@ -158,7 +88,9 @@ async function preview(prisma, userId, body) {
   return {
     cardId: card.id,
     statementMonth,
-    aiEnabled: aiEnabled(),
+    detected,
+    // Cuántos movimientos tiene ya ese resumen.
+    existing: existing.length,
     items,
   };
 }
@@ -216,8 +148,4 @@ async function commit(prisma, userId, { cardId, statementMonth, items }) {
   return { created, statementMonth };
 }
 
-function status() {
-  return { aiEnabled: aiEnabled() };
-}
-
-module.exports = { preview, commit, status };
+module.exports = { preview, commit };

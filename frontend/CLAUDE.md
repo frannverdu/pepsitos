@@ -8,7 +8,9 @@ Vue 3 + Vite + **PrimeVue 5** con el tema por defecto (**Aura**, sin preset prop
 - **Capa CSS**: PrimeVue va en `cssLayer` `primevue` (ver `main.js`). Sin eso sus estilos le ganan a las utilidades de Tailwind (por ejemplo `text-right` en las celdas de `DataTable`).
 - **InputNumber** actualiza el `v-model` recién al perder el foco: no deshabilitar el botón de guardar según ese valor; validar al guardar.
 - **ApexCharts** pinta con atributos SVG, que no aceptan `var(--p-...)`: pasar colores concretos según el modo oscuro.
-- Modo oscuro: clase `.app-dark` en `<html>` (`layout/useDarkMode.js`).
+- Modo oscuro: clase `.app-dark` en `<html>` (`layout/useDarkMode.js`). En oscuro `primary.color` es violeta 400 (texto, bordes, foco) y los botones llenos usan violeta 600 con letra blanca (`theme/preset.js`); para fondos propios con letra blanca usar `var(--p-primary-600)`, no `--p-primary-color`.
+- **Diálogos en el celular** (≤575px): `main.css` los convierte en hoja que sube desde abajo (menos los de `position="top"`, como el buscador) y `utils/sheetSwipe.js` los cierra al arrastrar la cabecera hacia abajo. No hace falta nada en cada `Dialog`.
+- **Transiciones**: `AppLayout` anima la pantalla según la profundidad de la ruta (`page-fwd` al entrar a un detalle, `page-back` al volver, `page-in` entre secciones). `layout/useEdgeBack.js`: con la app instalada, deslizar desde el borde izquierdo vuelve atrás.
 - **Celular**: debajo de `lg` el menú lateral se reemplaza por la barra inferior de `AppLayout.vue` (4 pantallas + "Más" con todo el menú) y el botón de agregar va en el medio. Las listas largas tienen versión en tarjetas (`components/TxCardList.vue`) en vez de `DataTable`.
 - **Push**: `public/push-sw.js` se suma al service worker de `vite-plugin-pwa` con `workbox.importScripts`. La suscripción está en `service/push.js`.
 - **PDF**: `utils/pdfText.js` usa `pdfjs-dist` con import dinámico (es pesado) para leer el texto de los resúmenes en el navegador.

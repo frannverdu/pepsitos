@@ -1,6 +1,7 @@
 const AppError = require('../utils/AppError');
 const { toCents, fromCents } = require('../utils/money');
 const serialize = require('../utils/serialize');
+const { fromDate, toDate, today } = require('../utils/dates');
 
 async function getOwned(prisma, userId, id) {
   const a = await prisma.account.findFirst({ where: { id, userId } });
@@ -68,4 +69,42 @@ async function remove(prisma, userId, id) {
   await prisma.account.delete({ where: { id } });
 }
 
-module.exports = { getOwned, balances, list, get, create, update, remove };
+// Saldo de cada cuenta al final de cada uno de los últimos `days` días, para el
+// gráfico chico de Cuentas. Se parte del saldo de hoy y se va para atrás
+// restando lo que entró y salió después de cada día (los movimientos con fecha
+// futura también: el saldo de las cuentas los incluye).
+async function trend(prisma, userId, days = 30, now = today()) {
+  const dates = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = toDate(now);
+    d.setUTCDate(d.getUTCDate() - i);
+    dates.push(fromDate(d));
+  }
+  const [bal, rows] = await Promise.all([
+    balances(prisma, userId),
+    prisma.transaction.findMany({
+      where: { userId, date: { gt: toDate(dates[0]) }, OR: [{ accountId: { not: null } }, { toAccountId: { not: null } }] },
+      select: { kind: true, date: true, amount: true, accountId: true, toAccountId: true, toAmount: true },
+    }),
+  ]);
+  // Cambio de cada cuenta por fecha, en centavos.
+  const deltas = new Map();
+  const add = (id, date, cents) => {
+    if (!deltas.has(id)) deltas.set(id, []);
+    deltas.get(id).push({ date, cents });
+  };
+  for (const r of rows) {
+    const date = fromDate(r.date);
+    if (r.accountId) add(r.accountId, date, (r.kind === 'income' ? 1 : -1) * toCents(r.amount));
+    if (r.kind === 'transfer' && r.toAccountId) add(r.toAccountId, date, toCents(r.toAmount ?? r.amount));
+  }
+  const items = {};
+  for (const [id, total] of bal) {
+    const list = deltas.get(id) ?? [];
+    const points = dates.map((d) => fromCents(total - list.filter((x) => x.date > d).reduce((s, x) => s + x.cents, 0)));
+    items[id] = { points, change: fromCents(toCents(points.at(-1)) - toCents(points[0])) };
+  }
+  return { from: dates[0], to: dates.at(-1), items };
+}
+
+module.exports = { getOwned, balances, list, get, create, update, remove, trend };

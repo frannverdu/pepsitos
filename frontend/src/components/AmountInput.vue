@@ -83,7 +83,7 @@ const shown = computed(() => (model.value != null ? model.value.toLocaleString('
     width: 2px;
     height: 1.2rem;
     margin-left: 2px;
-    background: var(--p-primary-color);
+    background: var(--p-primary-600);
     animation: blink 1s steps(1) infinite;
 }
 @keyframes blink {

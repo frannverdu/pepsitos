@@ -24,9 +24,8 @@ app.use((req, res, next) => {
   if (req.secure) res.set('Strict-Transport-Security', 'max-age=15552000');
   next();
 });
-// El importador lee su propio cuerpo (más grande) después de autenticar: ver importRoutes.
 const json = express.json({ limit: '1mb' });
-app.use((req, res, next) => (req.path.startsWith('/api/import') ? next() : json(req, res, next)));
+app.use(json);
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', require('./routes/authRoutes'));

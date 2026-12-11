@@ -127,21 +127,9 @@ describeDb('Seguridad y robustez', () => {
     expect((await as(token).get(`/api/transactions?cardId=${card.id}`)).body).toHaveLength(0);
   });
 
-  test('importar con IA: tope por usuario', async () => {
-    const { token } = await register('ia');
-    const card = (await as(token).post('/api/cards', { name: 'V', closingDay: 25, dueDay: 5 })).body;
-    const body = { cardId: card.id, statementMonth: today().slice(0, 7), file: 'aGVsbG8=', mediaType: 'application/pdf' };
-    const codes = [];
-    for (let i = 0; i < 3; i++) codes.push((await as(token).post('/api/import/preview', body)).status);
-    // Sin clave de Anthropic da 400, pero igual cuenta para el tope.
-    expect(codes).toEqual([400, 400, 429]);
-    // Pegar texto no tiene tope.
-    expect((await as(token).post('/api/import/preview', { cardId: card.id, statementMonth: today().slice(0, 7), text: '01/12/26 COTO 1.000,00' })).status).toBe(200);
-  });
-
-  test('importar: cuerpos grandes solo con sesión', async () => {
+  test('importar: cuerpos grandes se cortan antes de leerlos', async () => {
     const big = 'x'.repeat(2 * 1024 * 1024);
-    expect((await request(app).post('/api/import/preview').set('Content-Type', 'application/json').send(JSON.stringify({ text: big }))).status).toBe(401);
+    expect((await request(app).post('/api/import/preview').set('Content-Type', 'application/json').send(JSON.stringify({ text: big }))).status).toBe(413);
     expect((await request(app).post('/api/accounts').set('Content-Type', 'application/json').send(JSON.stringify({ text: big }))).status).toBe(413);
   });
 

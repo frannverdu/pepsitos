@@ -24,10 +24,13 @@ export default definePreset(Aura, {
             800: '{violet.800}',
             900: '{violet.900}',
             950: '{violet.950}',
-            color: 'light-dark({primary.600}, {primary.500})',
-            contrastColor: '#ffffff',
-            hoverColor: 'light-dark({primary.700}, {primary.400})',
-            activeColor: 'light-dark({primary.800}, {primary.300})'
+            // En oscuro el violeta claro se lee mejor como texto, borde o foco
+            // (contraste 6.5 contra las tarjetas); los botones llenos usan uno más
+            // oscuro para que la letra blanca se lea (ver button abajo).
+            color: 'light-dark({primary.600}, {primary.400})',
+            contrastColor: 'light-dark(#ffffff, {primary.950})',
+            hoverColor: 'light-dark({primary.700}, {primary.300})',
+            activeColor: 'light-dark({primary.800}, {primary.200})'
         },
         surface: {
             0: '#ffffff',
@@ -55,7 +58,22 @@ export default definePreset(Aura, {
             title: { fontSize: '1.05rem', fontWeight: '650' }
         },
         button: {
-            root: { paddingY: '0.5rem', paddingX: '1rem', label: { fontWeight: '600' } }
+            root: {
+                paddingY: '0.5rem',
+                paddingX: '1rem',
+                label: { fontWeight: '600' },
+                primary: {
+                    background: '{primary.600}',
+                    hoverBackground: 'light-dark({primary.700}, {primary.500})',
+                    activeBackground: 'light-dark({primary.800}, {primary.700})',
+                    borderColor: '{primary.600}',
+                    hoverBorderColor: 'light-dark({primary.700}, {primary.500})',
+                    activeBorderColor: 'light-dark({primary.800}, {primary.700})',
+                    color: '#ffffff',
+                    hoverColor: '#ffffff',
+                    activeColor: '#ffffff'
+                }
+            }
         },
         dialog: {
             root: { borderRadius: '20px' }

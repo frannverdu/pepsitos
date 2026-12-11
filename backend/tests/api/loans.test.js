@@ -151,4 +151,19 @@ describeDb('Préstamos', () => {
     // En el inicio: lo que te deben, en moneda principal.
     expect((await api.get('/api/summary')).body.loans.owedToMe).toBe(3000);
   });
+  test('tendencia del saldo de las cuentas (últimos 30 días)', async () => {
+    const acc = (await api.post('/api/accounts', { name: 'Tendencia', currency: 'ARS', initialBalance: 1000 })).body;
+    await api.post('/api/transactions', { kind: 'expense', accountId: acc.id, amount: 200, date: addDays(now, -5), description: 'x' });
+    await api.post('/api/transactions', { kind: 'income', accountId: acc.id, amount: 50, date: now, description: 'y' });
+    await api.post('/api/transactions', { kind: 'transfer', accountId: bank.id, toAccountId: acc.id, amount: 100, date: addDays(now, -2) });
+    const t = (await api.get('/api/accounts/trend')).body;
+    const { points, change } = t.items[acc.id];
+    expect(points).toHaveLength(30);
+    expect(t.to).toBe(now);
+    expect(points[0]).toBe(1000);
+    expect(points[24]).toBe(800); // hace 5 días
+    expect(points[27]).toBe(900); // hace 2 días, con la transferencia
+    expect(points.at(-1)).toBe(950);
+    expect(change).toBe(-50);
+  });
 });

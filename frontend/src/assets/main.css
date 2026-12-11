@@ -155,8 +155,29 @@ h3,
 .page-in {
     animation: page-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
+/* Entrar a un detalle / volver de él. */
+@keyframes page-fwd {
+    from {
+        opacity: 0;
+        transform: translateX(28px);
+    }
+}
+@keyframes page-back {
+    from {
+        opacity: 0;
+        transform: translateX(-28px);
+    }
+}
+.page-fwd {
+    animation: page-fwd 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.page-back {
+    animation: page-back 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
 @media (prefers-reduced-motion: reduce) {
     .page-in,
+    .page-fwd,
+    .page-back,
     .fade-up,
     .stagger > * {
         animation-duration: 0.01s !important;
@@ -309,5 +330,52 @@ body {
 @media (pointer: coarse) {
     body:has(:is(input:not([type='checkbox']):not([type='radio']), textarea):focus) .hide-on-type {
         display: none;
+    }
+}
+
+/* Celular: los formularios suben desde abajo como una hoja (más fáciles de
+   alcanzar con el pulgar) y se cierran deslizando hacia abajo (sheetSwipe.js).
+   El buscador (position="top") queda como está. */
+@media (max-width: 575px) {
+    .p-dialog-mask:not(.p-dialog-top) {
+        align-items: flex-end !important;
+    }
+    .p-dialog-mask:not(.p-dialog-top) > .p-dialog {
+        margin: 0 !important;
+        width: 100vw !important;
+        max-width: 100vw !important;
+        max-height: 92dvh;
+        border-radius: 1.5rem 1.5rem 0 0;
+        border-bottom: 0;
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+    .p-dialog-mask:not(.p-dialog-top) > .p-dialog::before {
+        content: '';
+        display: block;
+        width: 2.5rem;
+        height: 0.3rem;
+        border-radius: 999px;
+        background: var(--p-surface-300);
+        margin: 0.55rem auto -0.4rem;
+        flex-shrink: 0;
+    }
+    .app-dark .p-dialog-mask:not(.p-dialog-top) > .p-dialog::before {
+        background: var(--p-surface-600);
+    }
+    .p-dialog-mask:not(.p-dialog-top) > .p-dialog-enter-active {
+        animation: sheet-in 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .p-dialog-mask:not(.p-dialog-top) > .p-dialog-leave-active {
+        animation: sheet-out 0.22s ease-in;
+    }
+}
+@keyframes sheet-in {
+    from {
+        transform: translateY(100%);
+    }
+}
+@keyframes sheet-out {
+    to {
+        transform: translateY(100%);
     }
 }

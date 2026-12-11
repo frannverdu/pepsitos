@@ -9,7 +9,7 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 
 ## Qué hace
 
-- **Cuentas** en cualquier moneda (banco, efectivo, billeteras, inversiones) con saldo inicial y saldo actual.
+- **Cuentas** en cualquier moneda (banco, efectivo, billeteras, inversiones) con saldo inicial y saldo actual, y un gráfico chico de cómo cambió el saldo en los últimos 30 días.
 - **Tarjetas de crédito** con límite, día de cierre y día de vencimiento.
   - Cada compra entra sola en el resumen que corresponde según la fecha.
   - **Cuotas**: se carga el total y se reparte en los resúmenes siguientes. Se pueden editar o borrar todas juntas.
@@ -32,7 +32,7 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Metas de ahorro** con aportes o atadas al saldo de una cuenta, y cuánto separar por mes para llegar.
 - **Préstamos**: anotá la plata que prestaste o que te prestaron, con fecha de devolución, y registrá lo que se va devolviendo. Si sale o entra de una cuenta mueve su saldo pero no cuenta como gasto ni ingreso. Muestra cuánto te deben y cuánto debés (también en el inicio) y avisa cuando se acerca o pasa la fecha.
 - **Avisos**: campanita con resúmenes por vencer y gastos fijos pendientes, y notificaciones push diarias en el celular.
-- **Importar el resumen de la tarjeta**: pegás el texto o subís el PDF; reconoce cuotas, dólares y devoluciones, sugiere la categoría según lo que cargaste antes y marca posibles duplicados. Con `ANTHROPIC_API_KEY` también lee fotos y PDF escaneados.
+- **Importar el resumen de la tarjeta**: subís el PDF (se lee en tu dispositivo, no se manda el archivo) o pegás el texto. Reconoce de qué tarjeta es y a qué resumen corresponde (por la fecha de cierre), y lo podés cambiar con un toque antes de cargar; también detecta cuotas, dólares y devoluciones, sugiere la categoría según lo que cargaste antes y marca lo que ya estaba cargado. Filtros para revisar rápido (sin categoría, ya cargados, en cuotas, devoluciones) y una categoría para todos de una vez.
 - **Reportes**: ingresos, gastos y ahorro de los últimos meses, gastos e ingresos por categoría mes a mes (con un selector Gastos/Ingresos) y comparación con el mes anterior y el promedio.
 - **Gastos en otra moneda pagados en pesos**: cargá el precio en dólares (por ejemplo US$ 10 de una suscripción) y cuánto te cobraron en pesos, tanto con una cuenta como con tarjeta (en un pago o en cuotas). Se descuenta en pesos y en las listas se ve el precio en dólares, con lo cobrado abajo. Te sugerimos lo cobrado con el dólar MEP del día. Para pagar en pesos el saldo en dólares de un resumen usá "Pagar resumen".
 - **Lo que viene**: cuánto vas a pagar de tarjetas en los próximos 6 meses (resúmenes y cuotas), cuándo vence cada una y qué meses terminás de pagar compras en cuotas. Un par de días antes del cierre te avisamos lo que lleva el resumen.
@@ -49,7 +49,7 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Tu mes**: un resumen por mes con estadísticas (gasto por día, días sin gastar, el gasto más grande, dónde más volviste, el día de la semana que más gastás...) y logros (ahorrar el 20%, gastar menos que el mes anterior, cumplir los presupuestos, días sin gastar, etc.). Los primeros 7 días de cada mes el inicio y la campanita te muestran los logros del mes que terminó.
 - **Patrimonio (beta)**: FCI, cripto, acciones, bonos, plazos fijos, inmuebles y vehículos, con historial de valores y ganancia sobre lo invertido. Cada bien se carga en pesos, dólares u otra moneda, y todo el patrimonio se puede ver en ARS o en USD con el dólar MEP del día (de dolarapi.com; la evolución usa el MEP de cada fecha, de argentinadatos.com). Se ve solo en su pantalla: no se suma al saldo del resumen.
 - **Varios usuarios**: cada uno con sus propios datos. El administrador los crea desde Ajustes.
-- Exportación a CSV, modo oscuro y una barra inferior pensada para el celular.
+- Exportación a CSV, modo oscuro y una barra inferior pensada para el celular. En el celular los formularios suben desde abajo y se cierran deslizándolos hacia abajo; al entrar a un detalle la pantalla entra de costado y, con la app instalada, se vuelve deslizando desde el borde izquierdo.
 
 ## Desarrollo
 
@@ -75,12 +75,10 @@ Seguridad de las cuentas:
 - Cambiar la contraseña cierra la sesión en los otros dispositivos (también cuando la cambia el administrador).
 - Cada usuario puede borrar su cuenta con todos sus datos desde **Ajustes → General**.
 - Hay un límite de intentos por IP para entrar, crear cuentas y cambiar la contraseña.
-- Leer resúmenes con IA tiene un tope por usuario por día (`IMPORT_AI_DAILY_LIMIT`, 20 por defecto), porque usa tu clave de Anthropic.
 
 ### Opcionales
 
 - **Notificaciones push**: `cd backend && npm run vapid` genera un par de claves; poné la pública y la privada en `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` (y un `VAPID_SUBJECT` con tu mail). No las cambies después: invalidan las suscripciones (si pasa, la prueba de Ajustes rehace la suscripción del dispositivo). Se aceptan con comillas o espacios de más, y `VAPID_SUBJECT` puede ser solo el mail. El servidor manda los avisos una vez por día desde las 9 (hora de `TZ`). En iPhone hace falta agregar la app a la pantalla de inicio.
-- **Leer fotos y PDF escaneados al importar**: `ANTHROPIC_API_KEY`. Sin esto, el importador lee el texto del PDF en el navegador o el texto pegado.
 
 Los tests de integración usan la base de `TEST_DATABASE_URL`: aplican las migraciones, crean usuarios de prueba propios y los borran al terminar. Sin esa variable se saltean.
 
@@ -107,7 +105,7 @@ Para instalarla en el celular se tiene que servir por HTTPS.
    - `JWT_SECRET` = un texto largo y aleatorio (`openssl rand -hex 32`). Sin él el servidor no arranca.
    - `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD`
    - `VITE_PRIMEUI_LICENSE` (se usa al compilar)
-   - Opcionales: `REGISTRATION`, `REGISTRATION_CODE`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `ANTHROPIC_API_KEY`
+   - Opcionales: `REGISTRATION`, `REGISTRATION_CODE`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
 4. **Settings → Networking → Generate Domain** para tener la dirección con HTTPS.
 
 Cada push a `main` vuelve a desplegar.

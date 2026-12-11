@@ -1,13 +1,11 @@
 const { Joi, date, month, currency, money, id } = require('./joi');
 
 const previewSchema = Joi.object({
-  cardId: id().required().label('La tarjeta'),
-  statementMonth: month().required().label('El resumen'),
-  text: Joi.string().max(200000).label('El texto'),
-  // Archivo en base64 (PDF o imagen) para leer con Claude.
-  file: Joi.string().max(20 * 1024 * 1024).label('El archivo'),
-  mediaType: Joi.string().valid('application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif').label('El tipo de archivo'),
-}).xor('text', 'file').with('file', 'mediaType');
+  // Sin tarjeta o resumen se deducen del texto.
+  cardId: id().allow(null, '').label('La tarjeta'),
+  statementMonth: month().allow(null, '').label('El resumen'),
+  text: Joi.string().max(200000).required().label('El texto'),
+});
 
 const commitSchema = Joi.object({
   cardId: id().required().label('La tarjeta'),
