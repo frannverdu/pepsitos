@@ -4,16 +4,17 @@ import CatDot from '@/components/CatDot.vue';
 import StatementDatesDialog from '@/components/StatementDatesDialog.vue';
 import TransactionFormDialog from '@/components/TransactionFormDialog.vue';
 import TxAmount from '@/components/TxAmount.vue';
+import { deleteWithUndo, isPendingDelete } from '@/service/undo';
+import { useToast } from 'primevue/usetoast';
 import { apiService } from '@/service/api';
 import { useCatalog } from '@/service/catalog';
 import { addMonths, categoryLabel, money, monthName, shortDate, STATEMENT_STATUS } from '@/utils/format';
-import { useConfirm } from 'primevue/useconfirm';
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
+const toast = useToast();
 const route = useRoute();
 const router = useRouter();
-const confirm = useConfirm();
 const { catalog, reload } = useCatalog();
 
 const st = ref(null);
@@ -40,16 +41,12 @@ function edit(t) {
 }
 
 function removePayment(p) {
-    confirm.require({
-        header: 'Borrar pago',
-        message: `¿Borrar el pago de ${money(p.toAmount, p.toCurrency)}?`,
-        icon: 'pi pi-trash',
-        acceptProps: { label: 'Borrar', severity: 'danger' },
-        rejectProps: { label: 'Cancelar', severity: 'secondary', outlined: true },
-        accept: async () => {
-            await apiService.deleteTransaction(p.id);
-            await reload();
-        }
+    deleteWithUndo({
+        key: p.id,
+        message: `Borraste el pago de ${money(p.toAmount, p.toCurrency)}`,
+        run: () => apiService.deleteTransaction(p.id),
+        onDone: reload,
+        toast
     });
 }
 </script>
@@ -102,10 +99,10 @@ function removePayment(p) {
             </template>
         </Card>
 
-        <Card v-if="st.payments.length" :pt="{ body: { class: 'p-0!' } }" class="overflow-hidden">
+        <Card v-if="st.payments.some((t) => !isPendingDelete(t))" :pt="{ body: { class: 'p-0!' } }" class="overflow-hidden">
             <template #title><div class="px-5 pt-5">Pagos</div></template>
             <template #content>
-                <DataTable :value="st.payments" dataKey="id">
+                <DataTable :value="st.payments.filter((t) => !isPendingDelete(t))" dataKey="id">
                     <Column header="Fecha"><template #body="{ data }">{{ shortDate(data.date) }}</template></Column>
                     <Column field="accountName" header="Desde" />
                     <Column header="Monto" headerClass="text-right" bodyClass="text-right" :pt="{ columnHeaderContent: { class: 'justify-end' } }">
@@ -126,7 +123,7 @@ function removePayment(p) {
         <Card :pt="{ body: { class: 'p-0!' } }" class="overflow-hidden">
             <template #title><div class="px-5 pt-5">Consumos</div></template>
             <template #content>
-                <DataTable :value="st.items" dataKey="id" rowHover class="cursor-pointer" @row-click="edit($event.data)">
+                <DataTable :value="st.items.filter((t) => !isPendingDelete(t))" dataKey="id" rowHover class="cursor-pointer" @row-click="edit($event.data)">
                     <template #empty><div class="text-center text-muted-color py-6">Sin consumos.</div></template>
                     <Column header="Fecha" headerClass="w-24"><template #body="{ data }">{{ shortDate(data.date) }}</template></Column>
                     <Column header="Descripción">

@@ -1,7 +1,10 @@
 <script setup>
 import Confetti from '@/components/art/Confetti.vue';
 import Spot from '@/components/art/Spot.vue';
+import AmountKeypad from '@/components/AmountKeypad.vue';
 import CatDot from '@/components/CatDot.vue';
+import { usePrefs } from '@/service/prefs';
+import { applyKey, evalExpr, hasOps, prettyExpr } from '@/utils/keypadExpr';
 import CategorySelect from '@/components/CategorySelect.vue';
 import DescriptionInput from '@/components/DescriptionInput.vue';
 import { apiService } from '@/service/api';
@@ -10,7 +13,7 @@ import { emojiOf, useCatalog } from '@/service/catalog';
 import { useRates } from '@/service/rates';
 import { categoryLabel, money, toDateStr } from '@/utils/format';
 import { useToast } from 'primevue/usetoast';
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 // Carga rápida: la pantalla que abre el acceso directo del celular. Monto grande,
@@ -64,6 +67,36 @@ const categoryName = computed(() => {
     return c ? categoryLabel(c.name, c.parentName) : null;
 });
 
+// Teclado de la app (se puede apagar): el monto se arma como en una calculadora.
+const prefs = usePrefs();
+const expr = ref('');
+const keypadOpen = ref(true);
+watch(expr, (v) => (form.value.amount = evalExpr(v) || null));
+// Si el monto cambia por otro lado (por ejemplo, al elegir una descripción anterior).
+watch(
+    () => form.value.amount,
+    (v) => {
+        if ((v ?? 0) !== evalExpr(expr.value)) expr.value = v ? String(v).replace('.', ',') : '';
+    }
+);
+const shownAmount = computed(() => (hasOps(expr.value) ? (form.value.amount ?? 0).toLocaleString('es-AR', { maximumFractionDigits: 2 }) : prettyExpr(expr.value)));
+// En compu también se puede escribir con el teclado físico.
+const KEYMAP = { '.': ',', ',': ',', '+': '+', '-': '-', Backspace: 'back' };
+function onKey(e) {
+    if (!prefs.keypad || !keypadOpen.value || saved.value || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest?.('input, textarea, [contenteditable]')) return;
+    const k = /^[0-9]$/.test(e.key) ? e.key : KEYMAP[e.key];
+    if (e.key === 'Enter') {
+        keypadOpen.value = false;
+        return;
+    }
+    if (!k) return;
+    e.preventDefault();
+    expr.value = applyKey(expr.value, k);
+}
+onMounted(() => window.addEventListener('keydown', onKey));
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
+
 function defaultSource() {
     const last = quick.value.last;
     const key = last?.cardId ? `card:${last.cardId}` : last?.accountId ? `acc:${last.accountId}` : null;
@@ -85,9 +118,11 @@ function reset() {
     };
     otherCategory.value = false;
     chargedTouched.value = false;
+    expr.value = '';
+    keypadOpen.value = true;
     dateMode.value = 'today';
     error.value = null;
-    nextTick(() => amountWrap.value?.querySelector('input')?.focus());
+    if (!prefs.keypad) nextTick(() => amountWrap.value?.querySelector('input')?.focus());
 }
 
 async function loadQuick() {
@@ -214,9 +249,23 @@ function another() {
             </div>
 
             <form v-else class="flex flex-col gap-5" @submit.prevent="save">
-                <div ref="amountWrap" class="amount-box flex flex-col items-center gap-1">
+                <div ref="amountWrap" class="amount-box relative flex flex-col items-center gap-1">
                     <label for="q-amount" class="text-sm text-muted-color">{{ kind === 'income' ? 'Cuánto entró' : 'Cuánto gastaste' }} ({{ currency }})</label>
+                    <button
+                        type="button"
+                        class="kb-toggle"
+                        :aria-label="prefs.keypad ? 'Usar el teclado del celular' : 'Usar el teclado de la app'"
+                        v-tooltip.left="prefs.keypad ? 'Usar el teclado del celular' : 'Usar el teclado de la app'"
+                        @click="prefs.keypad = !prefs.keypad; keypadOpen = true"
+                    >
+                        <i class="pi" :class="prefs.keypad ? 'pi-mobile' : 'pi-calculator'" />
+                    </button>
+                    <button v-if="prefs.keypad" id="q-amount" type="button" class="amount-display" :class="{ active: keypadOpen }" @click="keypadOpen = true">
+                        <small v-if="hasOps(expr)" class="expr amount">{{ prettyExpr(expr) }}</small>
+                        <span class="amount-big amount" :class="{ empty: !expr }">{{ hasOps(expr) ? '= ' : '' }}{{ expr ? shownAmount : '0' }}<span v-if="keypadOpen" class="caret" /></span>
+                    </button>
                     <InputNumber
+                        v-else
                         v-model="form.amount"
                         inputId="q-amount"
                         mode="decimal"
@@ -229,8 +278,9 @@ function another() {
                         :inputClass="'amount-input amount'"
                     />
                 </div>
+                <AmountKeypad v-if="prefs.keypad && keypadOpen" v-model="expr" @done="keypadOpen = false" />
 
-                <div class="flex flex-col gap-2">
+                <div class="flex flex-col gap-2" @focusin="keypadOpen = false">
                     <label for="q-desc" class="text-sm text-muted-color">Descripción</label>
                     <DescriptionInput v-model="form.description" inputId="q-desc" :kind="kind" placeholder="Ej: Kiosco" @pick="pick" />
                 </div>
@@ -361,5 +411,63 @@ function another() {
     background: color-mix(in srgb, var(--p-primary-color) 8%, transparent);
     border: 1px dashed color-mix(in srgb, var(--p-primary-color) 35%, transparent);
     animation: fade-up 0.3s ease both;
+}
+.kb-toggle {
+    position: absolute;
+    top: 0.55rem;
+    right: 0.55rem;
+    width: 2.1rem;
+    height: 2.1rem;
+    border: 0;
+    border-radius: 0.7rem;
+    background: transparent;
+    color: var(--p-text-muted-color);
+    cursor: pointer;
+}
+.kb-toggle:hover {
+    background: var(--p-content-hover-background);
+    color: var(--p-primary-color);
+}
+.amount-display {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--p-text-color);
+    cursor: pointer;
+    padding: 0.2rem 0 0.3rem;
+    font: inherit;
+}
+.amount-display .expr {
+    color: var(--p-text-muted-color);
+    font-size: 0.95rem;
+    min-height: 1.2rem;
+}
+.amount-big {
+    font-size: 2.6rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    display: inline-flex;
+    align-items: center;
+}
+.amount-big.empty {
+    color: var(--p-text-muted-color);
+    opacity: 0.6;
+}
+.caret {
+    width: 3px;
+    height: 2.2rem;
+    margin-left: 0.2rem;
+    border-radius: 2px;
+    background: var(--p-primary-color);
+    animation: caret-blink 1s steps(1) infinite;
+}
+@keyframes caret-blink {
+    50% {
+        opacity: 0;
+    }
 }
 </style>

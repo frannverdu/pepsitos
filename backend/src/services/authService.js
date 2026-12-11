@@ -65,4 +65,17 @@ async function deleteMe(prisma, userId, password) {
   await prisma.user.delete({ where: { id: userId } });
 }
 
-module.exports = { register, registrationMode, login, updateMe, changePassword, deleteMe, publicUser };
+// Primeros pasos de la guía de inicio: si ya tiene cuentas, tarjetas, movimientos,
+// presupuestos y gastos fijos.
+async function progress(prisma, userId) {
+  const [accounts, cards, transactions, budgets, recurrings] = await Promise.all([
+    prisma.account.count({ where: { userId } }),
+    prisma.card.count({ where: { userId } }),
+    prisma.transaction.count({ where: { userId } }),
+    prisma.budget.count({ where: { userId } }),
+    prisma.recurring.count({ where: { userId } }),
+  ]);
+  return { accounts, cards, transactions, budgets, recurrings };
+}
+
+module.exports = { register, registrationMode, login, progress, updateMe, changePassword, deleteMe, publicUser };

@@ -3,8 +3,8 @@ import { apiService } from '@/service/api';
 import { checkBudget } from '@/service/budgetCheck';
 import { useCatalog } from '@/service/catalog';
 import { useRates } from '@/service/rates';
+import { deleteWithUndo } from '@/service/undo';
 import { addMonths, CURRENCIES, fromDateStr, money, monthName, toDateStr } from '@/utils/format';
-import { useConfirm } from 'primevue/useconfirm';
 import { useToast } from 'primevue/usetoast';
 import { computed, ref, watch } from 'vue';
 
@@ -19,7 +19,6 @@ const emit = defineEmits(['saved']);
 
 const { catalog, reload } = useCatalog();
 const toast = useToast();
-const confirm = useConfirm();
 
 const KINDS = [
     { label: 'Gasto', value: 'expense' },
@@ -222,20 +221,20 @@ async function save() {
     }
 }
 
+// Borra sin preguntar y deja unos segundos para deshacer.
 function remove() {
+    const t = props.transaction;
     const all = isGroup.value && groupScope.value;
-    confirm.require({
-        header: 'Borrar',
-        message: all ? `¿Borrar las ${props.transaction.installmentTotal} cuotas de esta compra?` : '¿Borrar este movimiento?',
-        icon: 'pi pi-trash',
-        acceptProps: { label: 'Borrar', severity: 'danger' },
-        rejectProps: { label: 'Cancelar', severity: 'secondary', outlined: true },
-        accept: async () => {
-            await apiService.deleteTransaction(props.transaction.id, all ? 'group' : 'one');
+    visible.value = false;
+    deleteWithUndo({
+        key: all ? `g:${t.installmentGroup}` : t.id,
+        message: all ? `Borraste las ${t.installmentTotal} cuotas` : `Borraste ${t.description ? `"${t.description}"` : 'el movimiento'}`,
+        run: () => apiService.deleteTransaction(t.id, all ? 'group' : 'one'),
+        onDone: async () => {
             await reload();
-            visible.value = false;
             emit('saved');
-        }
+        },
+        toast
     });
 }
 </script>

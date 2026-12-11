@@ -18,6 +18,11 @@ async function me(req, res) {
   res.json(authService.publicUser(req.user));
 }
 
+// Para la guía de inicio: qué cosas ya cargó.
+async function progress(req, res) {
+  res.json(await authService.progress(prisma, req.user.id));
+}
+
 async function updateMe(req, res) {
   res.json(await authService.updateMe(prisma, req.user.id, req.valid));
 }
@@ -31,4 +36,4 @@ async function deleteMe(req, res) {
   res.status(204).send();
 }
 
-module.exports = { register, config, login, me, updateMe, changePassword, deleteMe };
+module.exports = { register, config, login, me, progress, updateMe, changePassword, deleteMe };

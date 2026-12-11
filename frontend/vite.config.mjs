@@ -45,8 +45,8 @@ export default defineConfig({
                 shortcuts: [
                     { name: 'Nuevo gasto', short_name: 'Gasto', url: '/rapido?tipo=gasto', icons: [{ src: 'shortcut-expense.png', sizes: '96x96', type: 'image/png' }] },
                     { name: 'Nuevo ingreso', short_name: 'Ingreso', url: '/rapido?tipo=ingreso', icons: [{ src: 'shortcut-income.png', sizes: '96x96', type: 'image/png' }] },
-                    { name: 'Movimientos', short_name: 'Movimientos', url: '/movimientos', icons: [{ src: 'shortcut-list.png', sizes: '96x96', type: 'image/png' }] },
-                    { name: 'Presupuestos', short_name: 'Presupuestos', url: '/presupuestos', icons: [{ src: 'shortcut-budget.png', sizes: '96x96', type: 'image/png' }] }
+                    { name: 'Buscar', short_name: 'Buscar', url: '/?buscar=1', icons: [{ src: 'shortcut-search.png', sizes: '96x96', type: 'image/png' }] },
+                    { name: 'Movimientos', short_name: 'Movimientos', url: '/movimientos', icons: [{ src: 'shortcut-list.png', sizes: '96x96', type: 'image/png' }] }
                 ]
             },
             workbox: {

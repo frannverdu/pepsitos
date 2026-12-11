@@ -6,6 +6,7 @@ import TransactionFormDialog from '@/components/TransactionFormDialog.vue';
 import CategorySelect from '@/components/CategorySelect.vue';
 import TxAmount from '@/components/TxAmount.vue';
 import TxCardList from '@/components/TxCardList.vue';
+import { isPendingDelete } from '@/service/undo';
 import { apiService } from '@/service/api';
 import { useCatalog } from '@/service/catalog';
 import { categoryLabel, currentMonth, KIND_LABELS, money, shortDate } from '@/utils/format';
@@ -24,7 +25,9 @@ const appliedSearch = ref(search.value);
 // Al buscar se puede mirar en todos los meses (para encontrar "aquella compra").
 const allMonths = ref(route.query.todos === '1');
 
-const rows = ref([]);
+const allRows = ref([]);
+// Sin lo que se acaba de borrar (todavía se puede deshacer).
+const rows = computed(() => allRows.value.filter((t) => !isPendingDelete(t)));
 const loading = ref(false);
 const editing = ref(null);
 const dialog = ref(false);
@@ -44,7 +47,7 @@ const accountId = computed(() => filters.value.accountId ?? null);
 async function load() {
     loading.value = true;
     try {
-        rows.value = await apiService.getTransactions(filters.value);
+        allRows.value = await apiService.getTransactions(filters.value);
     } finally {
         loading.value = false;
     }

@@ -37,6 +37,7 @@ export const apiService = {
     register: (data) => request('/auth/register', { method: 'POST', body: data }),
     getAuthConfig: () => request('/auth/config'),
     getMe: () => request('/auth/me'),
+    getProgress: () => request('/auth/me/progress'),
     updateMe: (data) => request('/auth/me', { method: 'PATCH', body: data }),
     changePassword: (current, password) => request('/auth/me/password', { method: 'POST', body: { current, password } }),
     deleteMe: (password) => request('/auth/me/delete', { method: 'POST', body: { password } }),

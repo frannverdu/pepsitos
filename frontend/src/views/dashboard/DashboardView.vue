@@ -2,11 +2,13 @@
 import MonthPicker from '@/components/MonthPicker.vue';
 import StatementTotals from '@/components/StatementTotals.vue';
 import Spot from '@/components/art/Spot.vue';
+import StartGuide from '@/components/StartGuide.vue';
 import UpcomingCard from '@/components/UpcomingCard.vue';
 import CatDot from '@/components/CatDot.vue';
 import CountUp from '@/components/CountUp.vue';
 import Confetti from '@/components/art/Confetti.vue';
 import TrophyArt from '@/components/art/TrophyArt.vue';
+import WalletArt from '@/components/art/WalletArt.vue';
 import CoinsArt from '@/components/art/CoinsArt.vue';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
@@ -139,22 +141,17 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
 </script>
 
 <template>
-    <div v-if="empty" class="flex justify-center pt-4">
-        <Card class="max-w-xl w-full">
-            <template #content>
-                <div class="flex flex-col items-center text-center gap-3 py-4">
-                    <Spot name="wallet" />
-                    <h2 class="text-xl font-bold m-0">¡Arranquemos!</h2>
-                    <p class="m-0 text-muted-color max-w-md">
-                        Empezá por tus cuentas (banco, efectivo, billeteras, cuentas en dólares) y tus tarjetas de crédito con su día de cierre y vencimiento.
-                    </p>
-                    <div class="flex flex-wrap justify-center gap-2 mt-2">
-                        <Button label="Agregar cuenta" icon="pi pi-wallet" @click="router.push({ path: '/cuentas', query: { nueva: 1 } })" />
-                        <Button label="Agregar tarjeta" icon="pi pi-credit-card" severity="secondary" outlined @click="router.push({ path: '/tarjetas', query: { nueva: 1 } })" />
-                    </div>
+    <div v-if="empty" class="flex justify-center pt-2">
+        <div class="max-w-xl w-full flex flex-col gap-4">
+            <section class="welcome pop-in">
+                <WalletArt class="welcome-art float" />
+                <div class="relative z-1 pr-24">
+                    <b class="block text-2xl tracking-tight">¡Bienvenido a Pepsitos! 👋</b>
+                    <p class="m-0 mt-1 text-white/85">Seguí estos pasos y en un par de minutos tenés todo listo.</p>
                 </div>
-            </template>
-        </Card>
+            </section>
+            <StartGuide />
+        </div>
     </div>
 
     <div v-else class="flex flex-col gap-4">
@@ -192,6 +189,8 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
             <CoinsArt class="hero-art float" />
         </section>
         <Skeleton v-else height="12rem" border-radius="24px" />
+
+        <StartGuide />
 
         <!-- Los primeros días del mes: los logros del mes que terminó -->
         <section v-if="showAwards" class="awards pop-in">
@@ -493,5 +492,20 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
         top: 0.25rem;
         opacity: 0.9;
     }
+}
+.welcome {
+    position: relative;
+    overflow: hidden;
+    padding: 1.4rem 1.4rem 1.5rem;
+    border-radius: 24px;
+    background: #7c3aed;
+    color: #fff;
+}
+.welcome-art {
+    position: absolute;
+    right: 0.5rem;
+    bottom: -0.25rem;
+    width: 7.5rem;
+    pointer-events: none;
 }
 </style>

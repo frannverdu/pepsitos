@@ -34,6 +34,11 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Lo que viene**: cuánto vas a pagar de tarjetas en los próximos 6 meses (resúmenes y cuotas), cuándo vence cada una y qué meses terminás de pagar compras en cuotas. Un par de días antes del cierre te avisamos lo que lleva el resumen.
 - **Emojis por categoría**: cada categoría tiene su emoji (las iniciales ya vienen con uno) y se ve en los movimientos, el resumen, los presupuestos y la carga rápida.
 - **Tirar para actualizar**: en el celular, arrastrá hacia abajo desde arriba de todo para recargar la pantalla.
+- **Deshacer al borrar**: cuando borrás un movimiento o un pago de tarjeta aparece "Deshacer" durante 5 segundos, sin pedir confirmación.
+- **Teclado de la app en la carga rápida**: números grandes con suma y resta (por ejemplo `1200+350`). Se puede volver al teclado del celular con el botón del monto o desactivarlo en Ajustes.
+- **Buscador**: la lupa de arriba, `Ctrl/Cmd+K` o `/` buscan movimientos, cuentas, tarjetas, categorías y pantallas, y tienen accesos para cargar un gasto o un ingreso.
+- **Accesos directos del ícono**: con la app instalada, mantené apretado el ícono para Nuevo gasto, Nuevo ingreso, Buscar o Movimientos.
+- **Guía de inicio**: los primeros pasos (cuenta, tarjeta, primer gasto, gasto fijo, presupuesto e instalar la app) con su progreso. Se puede saltear cada paso, ocultarla y volver a mostrarla desde Ajustes.
 - **Tu mes**: un resumen por mes con estadísticas (gasto por día, días sin gastar, el gasto más grande, dónde más volviste, el día de la semana que más gastás...) y logros (ahorrar el 20%, gastar menos que el mes anterior, cumplir los presupuestos, días sin gastar, etc.). Los primeros 7 días de cada mes el inicio y la campanita te muestran los logros del mes que terminó.
 - **Patrimonio (beta)**: FCI, cripto, acciones, bonos, plazos fijos, inmuebles y vehículos, con historial de valores y ganancia sobre lo invertido. Se suma al saldo del resumen.
 - **Varios usuarios**: cada uno con sus propios datos. El administrador los crea desde Ajustes.

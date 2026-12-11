@@ -41,7 +41,7 @@ async function copy() {
 
         <ol v-if="platform === 'android'" class="m-0 pl-5 flex flex-col gap-2">
             <li>Instalá la app: en Chrome, menú <b>⋮</b> → <b>Agregar a la pantalla principal</b> (o <b>Instalar app</b>).</li>
-            <li>Mantené apretado el ícono de Pepsitos: aparecen <b>Nuevo gasto</b>, <b>Nuevo ingreso</b>, <b>Movimientos</b> y <b>Presupuestos</b>.</li>
+            <li>Mantené apretado el ícono de Pepsitos: aparecen <b>Nuevo gasto</b>, <b>Nuevo ingreso</b>, <b>Buscar</b> y <b>Movimientos</b>.</li>
             <li>Arrastrá <b>Nuevo gasto</b> a la pantalla de inicio: queda como un botón propio que abre la carga rápida.</li>
         </ol>
         <ol v-else class="m-0 pl-5 flex flex-col gap-2">

@@ -1,4 +1,5 @@
 <script setup>
+import GlobalSearch from '@/components/GlobalSearch.vue';
 import TransactionFormDialog from '@/components/TransactionFormDialog.vue';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
@@ -6,7 +7,7 @@ import { useCatalog } from '@/service/catalog';
 import { useReminders } from '@/service/reminders';
 import { signOut } from '@/service/session';
 import { money, shortDate } from '@/utils/format';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useDarkMode } from './useDarkMode';
 import { usePullToRefresh } from './usePullToRefresh';
@@ -90,6 +91,40 @@ const { pull, refreshing, threshold } = usePullToRefresh(async () => {
     refreshKey.value++;
 });
 
+// Buscador: lupa del encabezado, Ctrl+K (o Cmd+K) y "/" fuera de un campo de texto.
+const searching = ref(false);
+const searchPages = NAV.flatMap((g) => g.items);
+const addKind = ref('expense');
+const editTx = ref(null);
+const editing = ref(false);
+function onSearchAdd(kind) {
+    addKind.value = kind;
+    add();
+}
+function openTx(t) {
+    editTx.value = t;
+    editing.value = true;
+}
+function onGlobalKey(e) {
+    const typing = e.target.closest?.('input, textarea, select, [contenteditable]');
+    if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        searching.value = !searching.value;
+    } else if (e.key === '/' && !typing && !searching.value) {
+        e.preventDefault();
+        searching.value = true;
+    }
+}
+onMounted(() => {
+    window.addEventListener('keydown', onGlobalKey);
+    // Acceso directo "Buscar" del ícono de la app.
+    if (route.query.buscar) {
+        searching.value = true;
+        router.replace({ query: { ...route.query, buscar: undefined } });
+    }
+});
+onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey));
+
 const canAdd = computed(() => catalog.accounts.length > 0 || catalog.cards.length > 0);
 function add() {
     if (canAdd.value) adding.value = true;
@@ -158,6 +193,7 @@ const initials = computed(() =>
                 <Button v-if="showBack" icon="pi pi-arrow-left" text rounded severity="secondary" aria-label="Volver" @click="router.back()" />
                 <img v-else src="/icon.svg" alt="" width="30" height="30" class="lg:hidden rounded-lg mr-1" />
                 <h1 class="m-0 text-xl sm:text-2xl font-bold flex-1 truncate pl-1 tracking-tight">{{ route.meta.title }}</h1>
+                <Button icon="pi pi-search" text rounded severity="secondary" aria-label="Buscar" v-tooltip.bottom="'Buscar (Ctrl+K)'" @click="searching = true" />
                 <OverlayBadge v-if="reminders.length" :value="reminders.length" :severity="urgent ? 'danger' : 'info'" size="small" class="mr-1" :class="{ 'bell-ring': urgent }">
                     <Button icon="pi pi-bell" text rounded severity="secondary" aria-label="Avisos" @click="bell.toggle($event)" />
                 </OverlayBadge>
@@ -237,7 +273,9 @@ const initials = computed(() =>
             </div>
         </nav>
 
-        <TransactionFormDialog v-model:visible="adding" @saved="loadReminders" />
+        <TransactionFormDialog v-model:visible="adding" :defaults="{ kind: addKind }" @saved="loadReminders" @update:visible="(v) => !v && (addKind = 'expense')" />
+        <TransactionFormDialog v-model:visible="editing" :transaction="editTx" @saved="loadReminders" />
+        <GlobalSearch v-model:visible="searching" :pages="searchPages" @add="onSearchAdd" @open-tx="openTx" />
     </div>
 </template>
 

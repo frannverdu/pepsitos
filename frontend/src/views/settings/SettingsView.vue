@@ -3,6 +3,8 @@ import CategoriesTab from './CategoriesTab.vue';
 import NotificationsTab from './NotificationsTab.vue';
 import ShortcutTab from './ShortcutTab.vue';
 import UsersTab from './UsersTab.vue';
+import { useGuide } from '@/service/guide';
+import { usePrefs } from '@/service/prefs';
 import { useRates } from '@/service/rates';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
@@ -11,9 +13,16 @@ import { useCatalog } from '@/service/catalog';
 import { CURRENCIES, shortDate, toDateStr } from '@/utils/format';
 import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
 const route = useRoute();
+const router = useRouter();
+const prefs = usePrefs();
+const guide = useGuide();
+function showGuide() {
+    Object.assign(guide, { hidden: false, forced: true, skipped: [] });
+    router.push('/');
+}
 const toast = useToast();
 const { user, setUser, setAuth } = useAuthStore();
 const { reload } = useCatalog();
@@ -113,6 +122,17 @@ watch(baseCurrency, (v, old) => old && v !== old && saveBase(v));
                                 <label for="base">Moneda principal</label>
                                 <Select inputId="base" v-model="baseCurrency" :options="CURRENCIES" fluid />
                                 <small class="text-muted-color">Los totales del resumen se muestran en esta moneda.</small>
+                            </div>
+                            <div class="flex items-start gap-3">
+                                <ToggleSwitch v-model="prefs.keypad" inputId="pref-keypad" />
+                                <label for="pref-keypad" class="flex flex-col gap-0.5 cursor-pointer">
+                                    <span>Teclado de la app en la carga rápida</span>
+                                    <small class="text-muted-color">Números grandes y + / − para sumar varios montos. Apagado, se usa el teclado del celular.</small>
+                                </label>
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <label>Guía de inicio</label>
+                                <Button label="Mostrar la guía en el resumen" icon="pi pi-map" severity="secondary" outlined class="self-start" @click="showGuide" />
                             </div>
                             <div class="flex flex-col gap-2">
                                 <label>Exportar</label>

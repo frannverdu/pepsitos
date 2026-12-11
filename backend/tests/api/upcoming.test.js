@@ -115,4 +115,13 @@ describeDb('Lo que viene y emojis', () => {
     expect(e.status).toBe(200);
     expect(e.body).toMatchObject({ amount: 12500, originalAmount: 10.5 });
   });
+
+  test('progreso para la guía de inicio', async () => {
+    const r = await get('/api/auth/me/progress');
+    expect(r.status).toBe(200);
+    expect(r.body.cards).toBe(1);
+    expect(r.body.transactions).toBeGreaterThan(0);
+    expect(r.body).toHaveProperty('budgets');
+    expect(r.body).toHaveProperty('recurrings');
+  });
 });
