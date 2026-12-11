@@ -7,6 +7,7 @@ import DescriptionInput from '@/components/DescriptionInput.vue';
 import { apiService } from '@/service/api';
 import { checkBudget } from '@/service/budgetCheck';
 import { emojiOf, useCatalog } from '@/service/catalog';
+import { useRates } from '@/service/rates';
 import { categoryLabel, money, toDateStr } from '@/utils/format';
 import { useToast } from 'primevue/usetoast';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
@@ -43,8 +44,21 @@ const sources = computed(() => [
     ...activeAccounts.value.map((a) => ({ key: `acc:${a.id}`, label: a.name, sub: a.currency, icon: 'pi pi-wallet', account: a }))
 ]);
 const source = computed(() => sources.value.find((s) => s.key === form.value.source) ?? null);
-const currencyOptions = computed(() => (source.value?.card ? [...new Set([source.value.card.currency, 'USD'])] : []));
-const currency = computed(() => source.value?.card ? form.value.currency || source.value.card.currency : (source.value?.account.currency ?? 'ARS'));
+// Moneda del precio (se puede elegir) y moneda en que se cobra: la de la cuenta;
+// en tarjeta, la del precio o la de la tarjeta si la cobra en su moneda.
+const ownCurrency = computed(() => source.value?.card?.currency ?? source.value?.account?.currency ?? 'ARS');
+const currencyOptions = computed(() => (source.value ? [...new Set([ownCurrency.value, ownCurrency.value === 'USD' ? 'ARS' : 'USD'])] : []));
+const currency = computed(() => form.value.currency || ownCurrency.value);
+const chargeCurrency = computed(() => (source.value?.card && form.value.payIn !== 'local' ? currency.value : ownCurrency.value));
+const converting = computed(() => currency.value !== chargeCurrency.value);
+
+const { load: loadRates, factor: rateFactor, rates } = useRates();
+const chargedTouched = ref(false);
+const factor = computed(() => (rates.value ? rateFactor(currency.value, chargeCurrency.value) : null));
+watch([() => form.value.amount, currency, chargeCurrency, factor], () => {
+    if (!converting.value || chargedTouched.value || !form.value.amount || !factor.value) return;
+    form.value.charged = Math.round(form.value.amount * factor.value * 100) / 100;
+});
 const categoryName = computed(() => {
     const c = catalog.categories.find((x) => x.id === form.value.categoryId);
     return c ? categoryLabel(c.name, c.parentName) : null;
@@ -63,11 +77,14 @@ function reset() {
         description: '',
         categoryId: null,
         source: defaultSource(),
-        currency: quick.value.last?.cardId ? quick.value.last.currency : null,
+        currency: quick.value.last?.currency ?? null,
+        payIn: quick.value.last?.payIn ?? 'same',
+        charged: null,
         installments: 1,
         date: new Date()
     };
     otherCategory.value = false;
+    chargedTouched.value = false;
     dateMode.value = 'today';
     error.value = null;
     nextTick(() => amountWrap.value?.querySelector('input')?.focus());
@@ -80,6 +97,7 @@ async function loadQuick() {
 
 onMounted(async () => {
     if (!catalog.loaded) await reload().catch(() => {});
+    loadRates();
     await loadQuick();
 });
 watch(kind, (k) => {
@@ -94,6 +112,7 @@ watch(
     (v, old) => {
         if (old !== undefined && v !== old) {
             form.value.currency = null;
+            form.value.payIn = 'same';
             form.value.installments = 1;
         }
     }
@@ -129,21 +148,23 @@ async function save() {
     const f = form.value;
     if (!f.amount) return (error.value = 'Ingresá el monto');
     if (!source.value) return (error.value = 'Elegí con qué pagaste');
+    if (converting.value && !f.charged) return (error.value = `Ingresá cuánto te cobraron en ${chargeCurrency.value}`);
     saving.value = true;
     try {
         const body = { kind: kind.value, date: toDateStr(f.date), description: f.description, amount: f.amount };
         if (f.categoryId) body.categoryId = f.categoryId;
+        if (converting.value) Object.assign(body, { amount: f.charged, originalAmount: f.amount, originalCurrency: currency.value });
         if (source.value.card) {
-            Object.assign(body, { cardId: source.value.card.id, currency: currency.value });
+            Object.assign(body, { cardId: source.value.card.id, currency: chargeCurrency.value });
             if (f.installments > 1) body.installments = f.installments;
         } else {
             body.accountId = source.value.account.id;
         }
         await apiService.createTransaction(body);
-        saved.value = { amount: f.amount, currency: currency.value, description: f.description, category: categoryName.value, source: source.value.label, installments: f.installments };
+        saved.value = { amount: f.amount, currency: currency.value, charged: converting.value ? { amount: f.charged, currency: chargeCurrency.value } : null, description: f.description, category: categoryName.value, source: source.value.label, installments: f.installments };
         checkBudget(toast, body, catalog.categories);
         reload().catch(() => {});
-        quick.value.last = { cardId: body.cardId ?? null, accountId: body.accountId ?? null, currency: currency.value };
+        quick.value.last = { cardId: body.cardId ?? null, accountId: body.accountId ?? null, currency: form.value.currency, payIn: form.value.payIn };
     } catch (err) {
         error.value = err.message;
     } finally {
@@ -182,6 +203,7 @@ function another() {
                 <Spot name="check" class="pop" />
                 <div class="font-semibold text-lg -mb-2">¡Listo, cargado!</div>
                 <div class="text-2xl font-semibold amount">{{ money(saved.amount, saved.currency) }}</div>
+                <div v-if="saved.charged" class="text-sm text-muted-color -mt-2">te cobraron {{ money(saved.charged.amount, saved.charged.currency) }}</div>
                 <div class="text-muted-color">
                     {{ [saved.description, saved.category, saved.source, saved.installments > 1 ? `${saved.installments} cuotas` : null].filter(Boolean).join(' · ') }}
                 </div>
@@ -241,13 +263,23 @@ function another() {
                             <i :class="s.icon" class="text-xs" />{{ s.label }}<span v-if="s.sub" class="opacity-70 text-xs">{{ s.sub }}</span>
                         </button>
                     </div>
-                    <div v-if="source?.card" class="flex flex-wrap items-center gap-2">
+                    <div v-if="source" class="flex flex-wrap items-center gap-2">
                         <SelectButton v-if="currencyOptions.length > 1" :modelValue="currency" :options="currencyOptions" :allowEmpty="false" size="small" @update:modelValue="(v) => (form.currency = v)" />
-                        <template v-if="kind === 'expense'">
+                        <template v-if="source.card && kind === 'expense'">
                             <button v-for="n in INSTALLMENTS" :key="n" type="button" class="chip" :class="{ 'chip-on': form.installments === n }" @click="form.installments = n">
                                 {{ n === 1 ? '1 pago' : `${n} cuotas` }}
                             </button>
                         </template>
+                    </div>
+                    <div v-if="source?.card && currency !== ownCurrency" class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm text-muted-color">Te lo cobran</span>
+                        <button type="button" class="chip" :class="{ 'chip-on': form.payIn !== 'local' }" @click="form.payIn = 'same'">En {{ currency }}</button>
+                        <button type="button" class="chip" :class="{ 'chip-on': form.payIn === 'local' }" @click="form.payIn = 'local'">En {{ ownCurrency }}</button>
+                    </div>
+                    <div v-if="converting" class="charged-box">
+                        <label for="q-charged" class="text-sm text-muted-color">{{ kind === 'income' ? 'Te acreditaron' : 'Te cobraron' }} en {{ chargeCurrency }}</label>
+                        <InputNumber inputId="q-charged" v-model="form.charged" mode="decimal" locale="es-AR" :minFractionDigits="0" :maxFractionDigits="2" :min="0" fluid inputmode="decimal" @input="chargedTouched = true" />
+                        <small v-if="!chargedTouched && factor && form.charged" class="text-muted-color">Calculado con tu última cotización. Cambialo si te cobraron otro valor.</small>
                     </div>
                 </div>
 
@@ -319,5 +351,15 @@ function another() {
     background: var(--p-primary-color);
     border-color: var(--p-primary-color);
     color: var(--p-primary-contrast-color);
+}
+.charged-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 0.85rem;
+    border-radius: 1rem;
+    background: color-mix(in srgb, var(--p-primary-color) 8%, transparent);
+    border: 1px dashed color-mix(in srgb, var(--p-primary-color) 35%, transparent);
+    animation: fade-up 0.3s ease both;
 }
 </style>

@@ -2,6 +2,7 @@
 import { apiService } from '@/service/api';
 import { checkBudget } from '@/service/budgetCheck';
 import { useCatalog } from '@/service/catalog';
+import { useRates } from '@/service/rates';
 import { addMonths, CURRENCIES, fromDateStr, money, monthName, toDateStr } from '@/utils/format';
 import { useConfirm } from 'primevue/useconfirm';
 import { useToast } from 'primevue/usetoast';
@@ -45,9 +46,11 @@ function reset() {
             kind: t.kind,
             source: t.cardId ? `card:${t.cardId}` : `acc:${t.accountId}`,
             toAccountId: t.toAccountId,
-            amount: t.amount,
+            amount: t.originalCurrency ? t.originalAmount : t.amount,
             toAmount: t.toAmount,
-            currency: t.currency,
+            currency: t.originalCurrency ?? t.currency,
+            charged: t.originalCurrency ? t.amount : null,
+            payIn: t.originalCurrency ? 'local' : 'same',
             date: fromDateStr(t.date),
             description: t.description,
             categoryId: t.categoryId,
@@ -68,6 +71,9 @@ function reset() {
         amount: null,
         toAmount: null,
         currency: null,
+        // Gasto en otra moneda: lo que te cobraron y si la tarjeta lo cobra en esa moneda o en la suya.
+        charged: null,
+        payIn: 'same',
         date: new Date(),
         description: '',
         categoryId: null,
@@ -76,7 +82,12 @@ function reset() {
         statementMonth: null
     };
 }
-watch(visible, (v) => v && reset());
+watch(visible, (v) => {
+    if (!v) return;
+    reset();
+    chargedTouched.value = Boolean(props.transaction?.originalCurrency);
+    loadRates();
+});
 
 const sourceRef = computed(() => {
     const [type, id] = (form.value.source ?? '').split(':');
@@ -85,7 +96,30 @@ const sourceRef = computed(() => {
 const card = computed(() => (sourceRef.value.type === 'card' ? catalog.cards.find((c) => c.id === sourceRef.value.id) : null));
 const account = computed(() => (sourceRef.value.type === 'acc' ? catalog.accounts.find((a) => a.id === sourceRef.value.id) : null));
 const toAccount = computed(() => catalog.accounts.find((a) => a.id === form.value.toAccountId));
-const currency = computed(() => (card.value ? form.value.currency || card.value.currency : (account.value?.currency ?? 'ARS')));
+// `currency`: la del precio. `chargeCurrency`: la que se cobra (la de la cuenta; en
+// tarjeta, la del precio o la de la tarjeta si la cobra en su moneda).
+const currency = computed(() => form.value.currency || card.value?.currency || account.value?.currency || 'ARS');
+const chargeCurrency = computed(() => {
+    if (account.value) return account.value.currency;
+    if (card.value) return form.value.payIn === 'local' ? card.value.currency : currency.value;
+    return currency.value;
+});
+const converting = computed(() => form.value.kind !== 'transfer' && currency.value !== chargeCurrency.value);
+const canPayLocal = computed(() => card.value && currency.value !== card.value.currency && form.value.kind !== 'transfer');
+
+// Sugerencia de lo cobrado con la última cotización cargada (se puede cambiar).
+const { load: loadRates, factor: rateFactor, rates } = useRates();
+const chargedTouched = ref(false);
+const factor = computed(() => (rates.value ? rateFactor(currency.value, chargeCurrency.value) : null));
+watch([() => form.value.amount, currency, chargeCurrency, factor], () => {
+    if (!converting.value || chargedTouched.value || !form.value.amount || !factor.value) return;
+    form.value.charged = Math.round(form.value.amount * factor.value * 100) / 100;
+});
+const shownRate = computed(() => {
+    const f = form.value;
+    if (!converting.value || !f.amount || !f.charged) return null;
+    return (Math.max(f.amount, f.charged) / Math.min(f.amount, f.charged)).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+});
 const crossCurrency = computed(() => form.value.kind === 'transfer' && account.value && toAccount.value && account.value.currency !== toAccount.value.currency);
 
 const keep = (item, id) => !item.archived || item.id === id;
@@ -100,7 +134,7 @@ const toAccountOptions = computed(() =>
     catalog.accounts.filter((a) => keep(a, props.transaction?.toAccountId) && a.id !== account.value?.id).map((a) => ({ label: `${a.name} (${a.currency})`, value: a.id }))
 );
 const categoryKind = computed(() => (form.value.kind === 'income' ? 'income' : 'expense'));
-const currencyOptions = computed(() => [...new Set([card.value?.currency, ...CURRENCIES].filter(Boolean))]);
+const currencyOptions = computed(() => [...new Set([card.value?.currency, account.value?.currency, ...CURRENCIES].filter(Boolean))]);
 const statementOptions = computed(() => {
     if (!card.value) return [];
     const now = card.value.currentStatement.month;
@@ -116,6 +150,7 @@ watch(
     (kind, old) => {
         if (!old || editing.value) return;
         form.value.categoryId = null;
+        if (kind === 'transfer') form.value.currency = null;
         if (kind === 'transfer' && sourceRef.value.type === 'card') {
             const first = catalog.accounts.find((a) => !a.archived);
             form.value.source = first ? `acc:${first.id}` : null;
@@ -141,6 +176,7 @@ function pick(s) {
 async function save() {
     error.value = null;
     if (!form.value.amount) return (error.value = 'Ingresá un monto');
+    if (converting.value && !form.value.charged) return (error.value = `Ingresá cuánto te cobraron en ${chargeCurrency.value}`);
     saving.value = true;
     const f = form.value;
     try {
@@ -153,6 +189,7 @@ async function save() {
                 date: toDateStr(f.date)
             };
             if (crossCurrency.value) body.toAmount = f.toAmount;
+            if (props.transaction.originalCurrency) Object.assign(body, { amount: f.charged, originalAmount: f.amount });
             if (card.value && f.statementMonth !== props.transaction.statementMonth) body.statementMonth = f.statementMonth;
             await apiService.updateTransaction(props.transaction.id, body, isGroup.value && groupScope.value ? 'group' : 'one');
         } else {
@@ -162,8 +199,9 @@ async function save() {
                 if (crossCurrency.value) body.toAmount = f.toAmount;
             } else {
                 if (f.categoryId) body.categoryId = f.categoryId;
+                if (converting.value) Object.assign(body, { amount: f.charged, originalAmount: f.amount, originalCurrency: currency.value });
                 if (card.value) {
-                    Object.assign(body, { cardId: card.value.id, currency: currency.value });
+                    Object.assign(body, { cardId: card.value.id, currency: chargeCurrency.value });
                     if (f.kind === 'expense' && f.installments > 1) body.installments = f.installments;
                     if (f.statementMonth) body.statementMonth = f.statementMonth;
                 } else {
@@ -209,12 +247,12 @@ function remove() {
 
             <div class="grid grid-cols-3 gap-3">
                 <div class="col-span-2 flex flex-col gap-2">
-                    <label for="tx-amount">{{ card && form.kind === 'expense' && !editing ? 'Monto total' : 'Monto' }}</label>
+                    <label for="tx-amount">{{ converting ? 'Precio' : card && form.kind === 'expense' && !editing ? 'Monto total' : 'Monto' }}</label>
                     <InputNumber inputId="tx-amount" v-model="form.amount" mode="decimal" locale="es-AR" :minFractionDigits="0" :maxFractionDigits="2" :min="0" fluid autofocus />
                 </div>
                 <div class="flex flex-col gap-2">
                     <label for="tx-currency">Moneda</label>
-                    <Select v-if="card && !editing" inputId="tx-currency" v-model="form.currency" :options="currencyOptions" :placeholder="card.currency" fluid />
+                    <Select v-if="(card || (account && form.kind !== 'transfer')) && !editing" inputId="tx-currency" v-model="form.currency" :options="currencyOptions" :placeholder="card?.currency ?? account?.currency" fluid />
                     <InputText v-else id="tx-currency" :modelValue="currency" disabled fluid />
                 </div>
             </div>
@@ -254,6 +292,18 @@ function remove() {
                             <i :class="option.card ? 'pi pi-credit-card' : 'pi pi-wallet'" class="mr-2 text-muted-color" />{{ option.label }}
                         </template>
                     </Select>
+                </div>
+                <div v-if="canPayLocal && !editing" class="flex flex-col gap-2">
+                    <label>Te lo cobran</label>
+                    <SelectButton v-model="form.payIn" :options="[{ label: `En ${currency}`, value: 'same' }, { label: `En ${card.currency}`, value: 'local' }]" optionLabel="label" optionValue="value" :allowEmpty="false" fluid />
+                </div>
+                <div v-if="converting" class="convert-box">
+                    <label for="tx-charged" class="text-sm font-medium">{{ form.kind === 'income' ? 'Te acreditaron' : 'Te cobraron' }} en {{ chargeCurrency }}</label>
+                    <InputNumber inputId="tx-charged" v-model="form.charged" mode="decimal" locale="es-AR" :minFractionDigits="0" :maxFractionDigits="2" :min="0" fluid @input="chargedTouched = true" />
+                    <small class="text-muted-color">
+                        <template v-if="shownRate">{{ money(form.amount, currency) }} a {{ shownRate }} · </template>
+                        Se descuenta en {{ chargeCurrency }}{{ !chargedTouched && factor ? ', calculado con tu última cotización' : '' }}
+                    </small>
                 </div>
                 <div v-if="card" class="grid grid-cols-2 gap-3">
                     <div v-if="form.kind === 'expense' && !editing" class="flex flex-col gap-2">
@@ -298,3 +348,15 @@ function remove() {
         </form>
     </Dialog>
 </template>
+
+<style scoped>
+.convert-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.85rem;
+    border-radius: 1rem;
+    background: color-mix(in srgb, var(--p-primary-color) 8%, transparent);
+    border: 1px dashed color-mix(in srgb, var(--p-primary-color) 35%, transparent);
+}
+</style>

@@ -30,6 +30,7 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Avisos**: campanita con resúmenes por vencer y gastos fijos pendientes, y notificaciones push diarias en el celular.
 - **Importar el resumen de la tarjeta**: pegás el texto o subís el PDF; reconoce cuotas, dólares y devoluciones, sugiere la categoría según lo que cargaste antes y marca posibles duplicados. Con `ANTHROPIC_API_KEY` también lee fotos y PDF escaneados.
 - **Reportes**: ingresos, gastos y ahorro de los últimos meses, gastos por categoría mes a mes y comparación con el mes anterior y el promedio.
+- **Gastos en otra moneda pagados en pesos**: cargá el precio en dólares (por ejemplo US$ 10 de una suscripción) y cuánto te cobraron en pesos, tanto con una cuenta como con tarjeta (en un pago o en cuotas). Se descuenta en pesos y se ve el precio original. Te sugerimos lo cobrado con tu última cotización. Para pagar en pesos el saldo en dólares de un resumen usá "Pagar resumen".
 - **Lo que viene**: cuánto vas a pagar de tarjetas en los próximos 6 meses (resúmenes y cuotas), cuándo vence cada una y qué meses terminás de pagar compras en cuotas. Un par de días antes del cierre te avisamos lo que lleva el resumen.
 - **Emojis por categoría**: cada categoría tiene su emoji (las iniciales ya vienen con uno) y se ve en los movimientos, el resumen, los presupuestos y la carga rápida.
 - **Tirar para actualizar**: en el celular, arrastrá hacia abajo desde arriba de todo para recargar la pantalla.

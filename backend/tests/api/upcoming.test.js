@@ -1,4 +1,5 @@
-// Lo que viene de las tarjetas, el aviso de cierre y los emojis de las categorías.
+// Lo que viene de las tarjetas, el aviso de cierre, los emojis de las categorías
+// y los gastos en dólares pagados en pesos.
 require('dotenv').config({ quiet: true });
 const { execSync } = require('node:child_process');
 const path = require('node:path');
@@ -88,5 +89,30 @@ describeDb('Lo que viene y emojis', () => {
     expect(closing.amounts[0].amount).toBeGreaterThan(0);
     await reminders.dismiss(prisma, userId, closing.id);
     expect((await reminders.list(prisma, userId, now)).some((i) => i.type === 'closing')).toBe(false);
+  });
+
+  test('gasto en dólares pagado en pesos, con cuenta y con tarjeta en cuotas', async () => {
+    const bank = (await post('/api/accounts', { name: 'Pesos', currency: 'ARS', initialBalance: 100000 })).body;
+    const r = await post('/api/transactions', { kind: 'expense', accountId: bank.id, date: now, amount: 12000, originalAmount: 10, originalCurrency: 'USD', description: 'Spotify' });
+    expect(r.status).toBe(201);
+    expect(r.body[0]).toMatchObject({ amount: 12000, currency: 'ARS', originalAmount: 10, originalCurrency: 'USD' });
+    // Se descuenta en pesos.
+    const acc = (await get('/api/accounts')).body.find((a) => a.id === bank.id);
+    expect(acc.balance).toBe(88000);
+    // Misma moneda: no tiene sentido.
+    expect((await post('/api/transactions', { kind: 'expense', accountId: bank.id, amount: 1, originalAmount: 1, originalCurrency: 'ARS' })).status).toBe(400);
+    // Falta el precio.
+    expect((await post('/api/transactions', { kind: 'expense', accountId: bank.id, amount: 1, originalCurrency: 'USD' })).status).toBe(400);
+
+    // Tarjeta: US$ 300 en 3 cuotas cobradas en pesos.
+    const c = await post('/api/transactions', { kind: 'expense', cardId: card.id, date: now, amount: 360000, currency: 'ARS', originalAmount: 300, originalCurrency: 'USD', installments: 3, description: 'Pasaje' });
+    expect(c.status).toBe(201);
+    expect(c.body).toHaveLength(3);
+    for (const t of c.body) expect(t).toMatchObject({ amount: 120000, currency: 'ARS', originalAmount: 100, originalCurrency: 'USD' });
+
+    // Se puede corregir lo cobrado y el precio.
+    const e = await patch(`/api/transactions/${r.body[0].id}`, { amount: 12500, originalAmount: 10.5 });
+    expect(e.status).toBe(200);
+    expect(e.body).toMatchObject({ amount: 12500, originalAmount: 10.5 });
   });
 });

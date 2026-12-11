@@ -19,6 +19,9 @@ const createTransactionSchema = Joi.object({
   // El monto es el de cada cuota, no el total.
   perInstallment: Joi.boolean().label('Monto por cuota'),
   statementMonth: month().label('El resumen'),
+  // Precio en otra moneda (ej. US$ 10) cobrado en la moneda de la cuenta o tarjeta: `amount` es lo cobrado.
+  originalAmount: money().positive().label('El precio original'),
+  originalCurrency: currency().label('La moneda del precio'),
   // Transferencias y pagos de tarjeta
   toAccountId: id().label('La cuenta de destino'),
   toAmount: money().positive().label('El monto acreditado'),
@@ -30,6 +33,7 @@ const updateTransactionSchema = Joi.object({
   description: Joi.string().max(191).allow('').label('La descripción'),
   amount: money().positive().label('El monto'),
   toAmount: money().positive().label('El monto acreditado'),
+  originalAmount: money().positive().label('El precio original'),
   note: Joi.string().max(2000).allow('', null).label('La nota'),
   categoryId: id().allow(null, '').label('La categoría'),
   statementMonth: month().label('El resumen'),

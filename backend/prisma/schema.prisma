@@ -137,6 +137,10 @@ model Transaction {
   toAccount         Account?   @relation("TxToAccount", fields: [toAccountId], references: [id], onDelete: Cascade)
   toAmount          Decimal?   @db.Decimal(15, 2)
   toCurrency        String?    @db.VarChar(4)
+  // Gasto o ingreso en otra moneda cobrado en la de la cuenta o tarjeta: el precio
+  // original (ej. US$ 10) y en `amount`/`currency` lo que se cobró (ej. $ 12.000).
+  originalAmount    Decimal?   @db.Decimal(15, 2)
+  originalCurrency  String?    @db.VarChar(4)
   // Resumen de tarjeta (YYYY-MM) para compras, reintegros y pagos.
   statementMonth    String?    @db.Char(7)
   installmentGroup  String?

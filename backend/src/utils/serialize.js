@@ -49,6 +49,8 @@ function transaction(t) {
     toAccountName: t.toAccount?.name ?? null,
     toAmount: toNumber(t.toAmount),
     toCurrency: t.toCurrency,
+    originalAmount: toNumber(t.originalAmount),
+    originalCurrency: t.originalCurrency ?? null,
     statementMonth: t.statementMonth,
     installmentGroup: t.installmentGroup,
     installmentNumber: t.installmentNumber,

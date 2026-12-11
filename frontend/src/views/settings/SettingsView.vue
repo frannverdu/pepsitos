@@ -3,6 +3,7 @@ import CategoriesTab from './CategoriesTab.vue';
 import NotificationsTab from './NotificationsTab.vue';
 import ShortcutTab from './ShortcutTab.vue';
 import UsersTab from './UsersTab.vue';
+import { useRates } from '@/service/rates';
 import { apiService } from '@/service/api';
 import { useAuthStore } from '@/service/authStore';
 import { signOut } from '@/service/session';
@@ -45,6 +46,7 @@ async function saveRate() {
     if (!rateForm.value.rate) return toast.add({ severity: 'warn', summary: 'Ingresá la cotización', life: 2500 });
     try {
         await apiService.saveRate({ currency: rateForm.value.currency, date: toDateStr(rateForm.value.date), rate: rateForm.value.rate });
+        useRates().invalidate();
         rateForm.value.rate = null;
         await loadRates();
         await reload();
@@ -54,6 +56,7 @@ async function saveRate() {
 }
 async function deleteRate(r) {
     await apiService.deleteRate(r.id);
+    useRates().invalidate();
     await loadRates();
     await reload();
 }

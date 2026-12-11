@@ -78,9 +78,17 @@ async function create(prisma, userId, b) {
     if (Boolean(b.accountId) === Boolean(b.cardId)) throw new AppError('Elegí una cuenta o una tarjeta', 400);
     base.categoryId = await checkCategory(prisma, userId, b.categoryId, b.kind);
 
+    // Precio en otra moneda cobrado en la de la cuenta o tarjeta (ej. US$ 10 pagados en pesos).
+    const original = (charged) => {
+      if (!b.originalCurrency) return {};
+      if (b.originalCurrency === charged) throw new AppError('La moneda del precio tiene que ser distinta de la que se cobra', 400);
+      if (!b.originalAmount) throw new AppError(`Falta el precio en ${b.originalCurrency}`, 400);
+      return { originalAmount: b.originalAmount, originalCurrency: b.originalCurrency };
+    };
+
     if (b.accountId) {
       const account = await accountService.getOwned(prisma, userId, b.accountId);
-      return insert(prisma, [{ ...base, accountId: account.id, currency: account.currency }]);
+      return insert(prisma, [{ ...base, accountId: account.id, currency: account.currency, ...original(account.currency) }]);
     }
 
     const card = await cardService.getOwned(prisma, userId, b.cardId);
@@ -89,7 +97,9 @@ async function create(prisma, userId, b) {
     const from = b.installmentFrom ?? 1;
     if (from > n) throw new AppError('La cuota inicial no puede ser mayor que la cantidad de cuotas', 400);
     const first = b.statementMonth ?? statementMonthFor(card, base.date, await cardService.overridesFor(prisma, card.id));
-    const common = { ...base, cardId: card.id, currency: b.currency ?? card.currency };
+    const charged = b.currency ?? card.currency;
+    const orig = original(charged);
+    const common = { ...base, cardId: card.id, currency: charged, ...orig };
     if (n === 1) return insert(prisma, [{ ...common, statementMonth: first }]);
 
     // `amount` es el total de la compra y se reparte en n cuotas, una por mes; con
@@ -98,12 +108,14 @@ async function create(prisma, userId, b) {
     // la cuota `from` va en `first` y las siguientes en los meses que siguen.
     const group = randomUUID();
     const amounts = b.perInstallment ? Array(n).fill(b.amount) : splitInstallments(b.amount, n);
+    const origAmounts = orig.originalAmount && (b.perInstallment ? Array(n).fill(orig.originalAmount) : splitInstallments(orig.originalAmount, n));
     const rows = [];
     for (let k = from; k <= n; k++) {
       const i = k - from;
       rows.push({
         ...common,
         amount: amounts[k - 1],
+        ...(origAmounts ? { originalAmount: origAmounts[k - 1] } : {}),
         date: addMonthsToDate(base.date, i),
         statementMonth: addMonths(first, i),
         installmentGroup: group,
@@ -164,6 +176,7 @@ async function update(prisma, userId, id, data, scope = 'one') {
   }
   if (f.note === '') f.note = null;
   if (f.toAmount !== undefined && t.toAmount === null) delete f.toAmount;
+  if (f.originalAmount !== undefined && !t.originalCurrency) delete f.originalAmount;
   if (f.statementMonth && !t.cardId) delete f.statementMonth;
   // Con monedas iguales los dos lados de una transferencia o pago son el mismo monto.
   if (f.amount && t.toAmount !== null && t.currency === t.toCurrency && f.toAmount === undefined) f.toAmount = f.amount;
@@ -213,7 +226,7 @@ async function exportCsv(prisma, userId) {
     ['date', 'fecha'], ['kind', 'tipo'], ['description', 'descripcion'], ['amount', 'monto'], ['currency', 'moneda'],
     ['accountName', 'cuenta'], ['cardName', 'tarjeta'], ['statementMonth', 'resumen'], ['installmentNumber', 'cuota'],
     ['installmentTotal', 'cuotas'], ['categoryName', 'categoria'], ['toAccountName', 'cuenta_destino'],
-    ['toAmount', 'monto_destino'], ['toCurrency', 'moneda_destino'], ['note', 'nota'],
+    ['toAmount', 'monto_destino'], ['toCurrency', 'moneda_destino'], ['originalAmount', 'precio_original'], ['originalCurrency', 'moneda_original'], ['note', 'nota'],
   ];
   const esc = (v) => {
     if (v === null || v === undefined) return '';
