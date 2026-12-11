@@ -4,6 +4,7 @@ import { checkBudget } from '@/service/budgetCheck';
 import { useCatalog } from '@/service/catalog';
 import { useAutoCategory } from '@/service/autoCategory';
 import PriceHint from '@/components/PriceHint.vue';
+import AmountInput from '@/components/AmountInput.vue';
 import { useRates } from '@/service/rates';
 import { deleteWithUndo } from '@/service/undo';
 import { addMonths, CURRENCIES, fromDateStr, money, monthName, toDateStr } from '@/utils/format';
@@ -252,7 +253,7 @@ function remove() {
             <div class="grid grid-cols-3 gap-3">
                 <div class="col-span-2 flex flex-col gap-2">
                     <label for="tx-amount">{{ converting ? 'Precio' : card && form.kind === 'expense' && !editing ? 'Monto total' : 'Monto' }}</label>
-                    <InputNumber inputId="tx-amount" v-model="form.amount" mode="decimal" locale="es-AR" :minFractionDigits="0" :maxFractionDigits="2" :min="0" fluid autofocus />
+                    <AmountInput inputId="tx-amount" v-model="form.amount" :label="converting ? 'Precio' : 'Monto'" :currency="converting ? form.currency : currency" autofocus />
                 </div>
                 <div class="flex flex-col gap-2">
                     <label for="tx-currency">Moneda</label>
@@ -282,7 +283,7 @@ function remove() {
                 </div>
                 <div v-if="crossCurrency" class="flex flex-col gap-2">
                     <label for="tx-to-amount">Monto recibido en {{ toAccount.currency }}</label>
-                    <InputNumber inputId="tx-to-amount" v-model="form.toAmount" mode="decimal" locale="es-AR" :minFractionDigits="0" :maxFractionDigits="2" :min="0" fluid />
+                    <AmountInput inputId="tx-to-amount" v-model="form.toAmount" label="Llega" />
                     <small v-if="form.amount && form.toAmount" class="text-muted-color">
                         Cotización: {{ (Math.max(form.amount, form.toAmount) / Math.min(form.amount, form.toAmount)).toLocaleString('es-AR', { maximumFractionDigits: 2 }) }}
                     </small>
@@ -304,7 +305,7 @@ function remove() {
                 </div>
                 <div v-if="converting" class="convert-box">
                     <label for="tx-charged" class="text-sm font-medium">{{ form.kind === 'income' ? 'Te acreditaron' : 'Te cobraron' }} en {{ chargeCurrency }}</label>
-                    <InputNumber inputId="tx-charged" v-model="form.charged" mode="decimal" locale="es-AR" :minFractionDigits="0" :maxFractionDigits="2" :min="0" fluid @input="chargedTouched = true" />
+                    <AmountInput inputId="tx-charged" v-model="form.charged" label="Te cobraron" :currency="chargeCurrency" @input="chargedTouched = true" />
                     <small class="text-muted-color">
                         <template v-if="shownRate">{{ money(form.amount, currency) }} a {{ shownRate }} · </template>
                         Se descuenta en {{ chargeCurrency }}{{ !chargedTouched && factor ? ', calculado con tu última cotización' : '' }}

@@ -1,10 +1,11 @@
 <script setup>
 import Confetti from '@/components/art/Confetti.vue';
 import Spot from '@/components/art/Spot.vue';
-import AmountKeypad from '@/components/AmountKeypad.vue';
+import KeypadSheet from '@/components/KeypadSheet.vue';
+import AmountInput from '@/components/AmountInput.vue';
 import CatDot from '@/components/CatDot.vue';
 import { usePrefs } from '@/service/prefs';
-import { applyKey, evalExpr, hasOps, prettyExpr } from '@/utils/keypadExpr';
+import { evalExpr, hasOps, prettyExpr } from '@/utils/keypadExpr';
 import CategorySelect from '@/components/CategorySelect.vue';
 import DescriptionInput from '@/components/DescriptionInput.vue';
 import PriceHint from '@/components/PriceHint.vue';
@@ -15,7 +16,7 @@ import { emojiOf, useCatalog } from '@/service/catalog';
 import { useRates } from '@/service/rates';
 import { categoryLabel, money, toDateStr } from '@/utils/format';
 import { useToast } from 'primevue/usetoast';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 // Carga rápida: la pantalla que abre el acceso directo del celular. Monto grande,
@@ -83,22 +84,8 @@ watch(
     }
 );
 const shownAmount = computed(() => (hasOps(expr.value) ? (form.value.amount ?? 0).toLocaleString('es-AR', { maximumFractionDigits: 2 }) : prettyExpr(expr.value)));
-// En compu también se puede escribir con el teclado físico.
-const KEYMAP = { '.': ',', ',': ',', '+': '+', '-': '-', Backspace: 'back' };
-function onKey(e) {
-    if (!prefs.keypad || !keypadOpen.value || saved.value || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.target.closest?.('input, textarea, [contenteditable]')) return;
-    const k = /^[0-9]$/.test(e.key) ? e.key : KEYMAP[e.key];
-    if (e.key === 'Enter') {
-        keypadOpen.value = false;
-        return;
-    }
-    if (!k) return;
-    e.preventDefault();
-    expr.value = applyKey(expr.value, k);
-}
-onMounted(() => window.addEventListener('keydown', onKey));
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
+// Sin el formulario a la vista (pantalla de guardado) el teclado no tiene sentido.
+watch(saved, (v) => v && (keypadOpen.value = false));
 
 function defaultSource() {
     const last = quick.value.last;
@@ -258,13 +245,14 @@ function another() {
                     <button
                         type="button"
                         class="kb-toggle"
+                        data-keypad-trigger="main"
                         :aria-label="prefs.keypad ? 'Usar el teclado del celular' : 'Usar el teclado de la app'"
                         v-tooltip.left="prefs.keypad ? 'Usar el teclado del celular' : 'Usar el teclado de la app'"
                         @click="prefs.keypad = !prefs.keypad; keypadOpen = true"
                     >
                         <i class="pi" :class="prefs.keypad ? 'pi-mobile' : 'pi-calculator'" />
                     </button>
-                    <button v-if="prefs.keypad" id="q-amount" type="button" class="amount-display" :class="{ active: keypadOpen }" @click="keypadOpen = true">
+                    <button v-if="prefs.keypad" id="q-amount" type="button" class="amount-display" :class="{ active: keypadOpen }" data-keypad-trigger="main" @click="keypadOpen = true">
                         <small v-if="hasOps(expr)" class="expr amount">{{ prettyExpr(expr) }}</small>
                         <span class="amount-big amount" :class="{ empty: !expr }">{{ hasOps(expr) ? '= ' : '' }}{{ expr ? shownAmount : '0' }}<span v-if="keypadOpen" class="caret" /></span>
                     </button>
@@ -282,7 +270,14 @@ function another() {
                         :inputClass="'amount-input amount'"
                     />
                 </div>
-                <AmountKeypad v-if="prefs.keypad && keypadOpen" v-model="expr" @done="keypadOpen = false" />
+                <KeypadSheet
+                    v-if="prefs.keypad"
+                    v-model="expr"
+                    v-model:open="keypadOpen"
+                    :label="kind === 'income' ? 'Cuánto entró' : 'Cuánto gastaste'"
+                    :currency="currency"
+                    triggerKey="main"
+                />
 
                 <div class="flex flex-col gap-2" @focusin="keypadOpen = false">
                     <label for="q-desc" class="text-sm text-muted-color">Descripción</label>
@@ -336,7 +331,7 @@ function another() {
                     </div>
                     <div v-if="converting" class="charged-box">
                         <label for="q-charged" class="text-sm text-muted-color">{{ kind === 'income' ? 'Te acreditaron' : 'Te cobraron' }} en {{ chargeCurrency }}</label>
-                        <InputNumber inputId="q-charged" v-model="form.charged" mode="decimal" locale="es-AR" :minFractionDigits="0" :maxFractionDigits="2" :min="0" fluid inputmode="decimal" @input="chargedTouched = true" />
+                        <AmountInput inputId="q-charged" v-model="form.charged" label="Te cobraron" :currency="chargeCurrency" @input="chargedTouched = true" />
                         <small v-if="!chargedTouched && factor && form.charged" class="text-muted-color">Calculado con tu última cotización. Cambialo si te cobraron otro valor.</small>
                     </div>
                 </div>
@@ -352,6 +347,8 @@ function another() {
                 </div>
 
                 <Message v-if="error" severity="error" size="small">{{ error }}</Message>
+                <!-- Lugar para poder ver todo el formulario con el teclado abierto. -->
+                <div class="kp-spacer" :class="{ on: prefs.keypad && keypadOpen }" aria-hidden="true" />
 
                 <div class="fixed bottom-0 inset-x-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-surface-0/95 dark:bg-surface-900/95 backdrop-blur border-t border-surface">
                     <div class="max-w-md mx-auto">
@@ -364,6 +361,14 @@ function another() {
 </template>
 
 <style scoped>
+.kp-spacer {
+    height: 0;
+    margin-top: -1.25rem;
+    transition: height 0.3s ease;
+}
+.kp-spacer.on {
+    height: 14rem;
+}
 .chip {
     display: inline-flex;
     align-items: center;

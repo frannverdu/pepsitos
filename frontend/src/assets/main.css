@@ -108,17 +108,35 @@ h3,
 .fade-up {
     animation: fade-up 0.35s ease-out both;
 }
+/* Entrada de cada pantalla: corta, para que se sienta rápida. */
+@keyframes page-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+.page-in {
+    animation: page-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+    .page-in,
+    .fade-up,
+    .stagger > * {
+        animation-duration: 0.01s !important;
+        animation-delay: 0s !important;
+    }
+}
 
 /* Hijos que aparecen de a uno. */
 .stagger > * {
-    animation: fade-up 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation: fade-up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-.stagger > *:nth-child(2) { animation-delay: 0.06s; }
-.stagger > *:nth-child(3) { animation-delay: 0.12s; }
-.stagger > *:nth-child(4) { animation-delay: 0.18s; }
-.stagger > *:nth-child(5) { animation-delay: 0.24s; }
-.stagger > *:nth-child(6) { animation-delay: 0.3s; }
-.stagger > *:nth-child(n + 7) { animation-delay: 0.34s; }
+.stagger > *:nth-child(2) { animation-delay: 0.04s; }
+.stagger > *:nth-child(3) { animation-delay: 0.08s; }
+.stagger > *:nth-child(4) { animation-delay: 0.12s; }
+.stagger > *:nth-child(5) { animation-delay: 0.16s; }
+.stagger > *:nth-child(6) { animation-delay: 0.2s; }
+.stagger > *:nth-child(n + 7) { animation-delay: 0.24s; }
 
 @keyframes pop-in {
     from {

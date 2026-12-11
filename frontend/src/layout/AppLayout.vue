@@ -117,6 +117,20 @@ function onGlobalKey(e) {
 }
 onMounted(() => {
     window.addEventListener('keydown', onGlobalKey);
+    // Bajar de antemano las otras pantallas (en un momento libre) para que pasar
+    // de una a otra sea instantáneo. No con "ahorro de datos".
+    if (!navigator.connection?.saveData) {
+        const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 1500));
+        idle(
+            () => {
+                for (const r of router.getRoutes()) {
+                    const c = r.components?.default;
+                    if (typeof c === 'function') c().catch(() => {});
+                }
+            },
+            { timeout: 4000 }
+        );
+    }
     // Acceso directo "Buscar" del ícono de la app.
     if (route.query.buscar) {
         searching.value = true;
@@ -232,7 +246,7 @@ const initials = computed(() =>
             </div>
             <main class="px-3 sm:px-5 md:px-8 pt-1 pb-32 lg:pb-24 max-w-7xl mx-auto" :class="{ pulling: pull > 0 }" :style="pull ? { transform: `translateY(${pull * 0.45}px)` } : null">
                 <router-view v-if="catalog.loaded" v-slot="{ Component }">
-                    <div :key="`${route.path}:${refreshKey}`" class="fade-up">
+                    <div :key="`${route.path}:${refreshKey}`" class="page-in">
                         <component :is="Component" />
                     </div>
                 </router-view>

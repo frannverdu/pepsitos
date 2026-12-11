@@ -38,10 +38,9 @@ const label = { back: null, done: 'Listo', '-': '−' };
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 0.5rem;
-    animation: fade-up 0.25s ease both;
 }
 .key {
-    height: 3.4rem;
+    height: 3.25rem;
     border: 0;
     border-radius: 1rem;
     background: var(--p-content-background);

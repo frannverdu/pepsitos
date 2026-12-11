@@ -2,7 +2,21 @@ import { useAuthStore } from './authStore';
 
 const BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
-async function request(endpoint, options = {}) {
+// Dos pantallas o componentes que piden lo mismo a la vez comparten la misma
+// llamada (cada uno recibe su copia).
+const inflight = new Map();
+function request(endpoint, options = {}) {
+    if (options.method && options.method !== 'GET') return send(endpoint, options);
+    const key = `${useAuthStore().token.value ?? ''}|${endpoint}`;
+    let p = inflight.get(key);
+    if (!p) {
+        p = send(endpoint, options).finally(() => inflight.delete(key));
+        inflight.set(key, p);
+    }
+    return p.then((d) => (d && typeof d === 'object' ? structuredClone(d) : d));
+}
+
+async function send(endpoint, options = {}) {
     const { token } = useAuthStore();
     const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
     if (token.value) headers.Authorization = `Bearer ${token.value}`;
@@ -21,7 +35,7 @@ async function request(endpoint, options = {}) {
             // La sesión venció o se cerró (por ejemplo, cambiaron la contraseña en otro dispositivo).
             import('./session').then((m) => m.signOut({ server: false }));
         }
-        throw new Error(data.error || `Error ${response.status}`);
+        throw Object.assign(new Error(data.error || `Error ${response.status}`), { status: response.status });
     }
     return data;
 }

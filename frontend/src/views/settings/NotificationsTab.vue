@@ -1,6 +1,6 @@
 <script setup>
 import { apiService } from '@/service/api';
-import { currentSubscription, disablePush, enablePush, isIos, isStandalone, pushSupported } from '@/service/push';
+import { currentSubscription, disablePush, enablePush, isIos, isStandalone, pushSupported, resubscribe } from '@/service/push';
 import { useToast } from 'primevue/usetoast';
 import { onMounted, ref } from 'vue';
 
@@ -17,6 +17,19 @@ async function load() {
 }
 onMounted(load);
 
+// Prueba: si el servidor dice que la suscripción de este dispositivo era vieja,
+// se rehace sola y se vuelve a probar.
+async function sendTest() {
+    try {
+        await apiService.pushTest();
+    } catch (err) {
+        if (err.status !== 409 || !here.value) throw err;
+        await resubscribe(status.value.publicKey);
+        await apiService.pushTest();
+    }
+    return apiService.getPushStatus();
+}
+
 async function run(fn, ok) {
     busy.value = true;
     try {
@@ -24,7 +37,8 @@ async function run(fn, ok) {
         here.value = Boolean(await currentSubscription().catch(() => null));
         if (ok) toast.add({ severity: 'success', summary: ok, life: 2500 });
     } catch (err) {
-        toast.add({ severity: 'error', summary: err.message, life: 4000 });
+        toast.add({ severity: 'error', summary: err.message, life: 6000 });
+        await load().catch(() => {});
     } finally {
         busy.value = false;
     }
@@ -56,7 +70,7 @@ async function run(fn, ok) {
                     <Button v-if="!here" label="Activar" icon="pi pi-bell" :loading="busy" @click="run(() => enablePush(status.publicKey), 'Notificaciones activadas')" />
                     <Button v-else label="Desactivar" severity="secondary" outlined :loading="busy" @click="run(disablePush, 'Notificaciones desactivadas')" />
                 </div>
-                <Button v-if="status.subscriptions" label="Mandar una de prueba" icon="pi pi-send" severity="secondary" text class="self-start" :disabled="busy" @click="run(async () => (await apiService.pushTest(), apiService.getPushStatus()), 'Enviada')" />
+                <Button v-if="status.subscriptions" label="Mandar una de prueba" icon="pi pi-send" severity="secondary" text class="self-start" :disabled="busy" @click="run(sendTest, 'Enviada')" />
             </template>
         </template>
         <Skeleton v-else height="4rem" />

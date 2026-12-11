@@ -35,7 +35,7 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Emojis por categoría**: cada categoría tiene su emoji (las iniciales ya vienen con uno) y se ve en los movimientos, el resumen, los presupuestos y la carga rápida.
 - **Tirar para actualizar**: en el celular, arrastrá hacia abajo desde arriba de todo para recargar la pantalla.
 - **Deshacer al borrar**: cuando borrás un movimiento o un pago de tarjeta aparece "Deshacer" durante 5 segundos, sin pedir confirmación.
-- **Teclado de la app en la carga rápida**: números grandes con suma y resta (por ejemplo `1200+350`). Se puede volver al teclado del celular con el botón del monto o desactivarlo en Ajustes.
+- **Teclado de la app**: en el celular, al tocar un monto (carga rápida o el formulario de movimientos) sube desde abajo un teclado con números grandes, suma y resta (por ejemplo `1200+350`). Se cierra con "Listo" o tocando en otro lado. Se puede volver al teclado del celular con el botón del monto o apagarlo en Ajustes.
 - **Buscador**: la lupa de arriba, `Ctrl/Cmd+K` o `/` buscan movimientos, cuentas, tarjetas, categorías y pantallas, y tienen accesos para cargar un gasto o un ingreso.
 - **Accesos directos del ícono**: con la app instalada, mantené apretado el ícono para Nuevo gasto, Nuevo ingreso, Buscar o Movimientos.
 - **Guía de inicio**: los primeros pasos (cuenta, tarjeta, primer gasto, gasto fijo, presupuesto e instalar la app) con su progreso. Se puede saltear cada paso, ocultarla y volver a mostrarla desde Ajustes.
@@ -74,7 +74,7 @@ Seguridad de las cuentas:
 
 ### Opcionales
 
-- **Notificaciones push**: `cd backend && npm run vapid` genera un par de claves; poné la pública y la privada en `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` (y un `VAPID_SUBJECT` con tu mail). No las cambies después: invalidan las suscripciones. El servidor manda los avisos una vez por día desde las 9 (hora de `TZ`). En iPhone hace falta agregar la app a la pantalla de inicio.
+- **Notificaciones push**: `cd backend && npm run vapid` genera un par de claves; poné la pública y la privada en `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` (y un `VAPID_SUBJECT` con tu mail). No las cambies después: invalidan las suscripciones (si pasa, la prueba de Ajustes rehace la suscripción del dispositivo). Se aceptan con comillas o espacios de más, y `VAPID_SUBJECT` puede ser solo el mail. El servidor manda los avisos una vez por día desde las 9 (hora de `TZ`). En iPhone hace falta agregar la app a la pantalla de inicio.
 - **Leer fotos y PDF escaneados al importar**: `ANTHROPIC_API_KEY`. Sin esto, el importador lee el texto del PDF en el navegador o el texto pegado.
 
 Los tests de integración usan la base de `TEST_DATABASE_URL`: aplican las migraciones, crean usuarios de prueba propios y los borran al terminar. Sin esa variable se saltean.
