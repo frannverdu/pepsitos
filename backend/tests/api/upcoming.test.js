@@ -124,4 +124,33 @@ describeDb('Lo que viene y emojis', () => {
     expect(r.body).toHaveProperty('budgets');
     expect(r.body).toHaveProperty('recurrings');
   });
+
+  test('categoría automática y cuánto subió', async () => {
+    const acc = (await post('/api/accounts', { name: 'Súper', currency: 'ARS', initialBalance: 0 })).body;
+    // Sin historial: comercio conocido.
+    let g = await get('/api/transactions/guess?q=Uber al centro&kind=expense');
+    expect(g.status).toBe(200);
+    expect(g.body).toMatchObject({ source: 'keyword', price: null });
+    expect(cats.find((c) => c.id === g.body.categoryId)).toBeTruthy();
+    // Con historial manda lo que cargó el usuario (aunque el comercio sea otro rubro).
+    const hogar = cats.find((c) => c.name === 'Hogar');
+    const shift = (n) => { const d = toDate(now); d.setUTCMonth(d.getUTCMonth() - n); return fromDate(d); };
+    for (const [m, amount] of [[6, 1000], [3, 1100], [0, 1250]]) {
+      expect((await post('/api/transactions', { kind: 'expense', accountId: acc.id, date: shift(m), amount, description: 'Coto', categoryId: hogar.id })).status).toBe(201);
+    }
+    g = await get('/api/transactions/guess?q=coto&kind=expense');
+    expect(g.body).toMatchObject({ categoryId: hogar.id, source: 'history' });
+    expect(g.body.price.last).toMatchObject({ amount: 1250, currency: 'ARS' });
+    expect(g.body.price.compare).toMatchObject({ months: 6, pct: 25, then: { amount: 1000 } });
+    // Nada parecido: null.
+    expect((await get('/api/transactions/guess?q=zzzz&kind=expense')).body).toBeNull();
+
+    const p = await get('/api/reports/prices');
+    expect(p.status).toBe(200);
+    const coto = p.body.find((x) => x.description === 'Coto');
+    expect(coto).toMatchObject({ pct: 25, currency: 'ARS', count: 3 });
+    expect(coto.series.length).toBe(3);
+    // Las cuotas no son un precio.
+    expect(p.body.find((x) => x.description === 'Heladera')).toBeUndefined();
+  });
 });

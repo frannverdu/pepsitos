@@ -220,3 +220,31 @@ html,
 body {
     overscroll-behavior-y: contain;
 }
+
+/* Aviso "Elegida por la descripción" de la categoría automática. */
+.auto-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: #6d28d9;
+    background: #ede9fe;
+    padding: 0.05rem 0.5rem;
+    border-radius: 999px;
+}
+.auto-tag .pi {
+    font-size: 0.65rem;
+}
+.app-dark .auto-tag {
+    color: #c4b5fd;
+    background: rgba(124, 58, 237, 0.22);
+}
+.fade-enter-active,
+.fade-leave-active {
+    transition: opacity 0.2s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+    opacity: 0;
+}

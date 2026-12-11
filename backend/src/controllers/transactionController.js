@@ -14,6 +14,8 @@ module.exports = {
     res.status(204).send();
   },
   quick: async (req, res) => res.json(await suggestionService.quick(prisma, req.user.id, req.valid.kind)),
+  guess: async (req, res) =>
+    res.json(await suggestionService.guess(prisma, req.user.id, req.valid.q, req.valid.kind ?? 'expense')),
   suggestions: async (req, res) =>
     res.json(await suggestionService.suggest(prisma, req.user.id, req.valid.q, { kind: req.valid.kind })),
   exportCsv: async (req, res) => {

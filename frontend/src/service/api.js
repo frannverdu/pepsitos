@@ -75,6 +75,7 @@ export const apiService = {
     deleteTransaction: (id, scope) => request(`/transactions/${id}${qs({ scope })}`, { method: 'DELETE' }),
     // Descripciones anteriores parecidas, con su categoría, cuenta y monto.
     getSuggestions: (q, kind) => request(`/transactions/suggestions${qs({ q, kind })}`),
+    guessCategory: (q, kind) => request(`/transactions/guess${qs({ q, kind })}`),
     // Categorías más usadas y último medio de pago, para la carga rápida.
     getQuick: (kind) => request(`/transactions/quick${qs({ kind })}`),
 
@@ -114,6 +115,7 @@ export const apiService = {
     // Reportes
     getEvolution: (params) => request(`/reports/evolution${qs(params)}`),
     getMonthly: (month) => request(`/reports/monthly${qs({ month })}`),
+    getPriceChanges: () => request('/reports/prices'),
 
     // Recordatorios y notificaciones
     getReminders: () => request('/reminders'),

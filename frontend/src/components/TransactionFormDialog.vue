@@ -2,6 +2,8 @@
 import { apiService } from '@/service/api';
 import { checkBudget } from '@/service/budgetCheck';
 import { useCatalog } from '@/service/catalog';
+import { useAutoCategory } from '@/service/autoCategory';
+import PriceHint from '@/components/PriceHint.vue';
 import { useRates } from '@/service/rates';
 import { deleteWithUndo } from '@/service/undo';
 import { addMonths, CURRENCIES, fromDateStr, money, monthName, toDateStr } from '@/utils/format';
@@ -84,6 +86,7 @@ function reset() {
 watch(visible, (v) => {
     if (!v) return;
     reset();
+    autoCat.reset();
     chargedTouched.value = Boolean(props.transaction?.originalCurrency);
     loadRates();
 });
@@ -133,6 +136,8 @@ const toAccountOptions = computed(() =>
     catalog.accounts.filter((a) => keep(a, props.transaction?.toAccountId) && a.id !== account.value?.id).map((a) => ({ label: `${a.name} (${a.currency})`, value: a.id }))
 );
 const categoryKind = computed(() => (form.value.kind === 'income' ? 'income' : 'expense'));
+// Categoría automática y último precio (solo al cargar uno nuevo).
+const autoCat = useAutoCategory(form, categoryKind, { enabled: () => !editing.value && form.value.kind !== 'transfer' });
 const currencyOptions = computed(() => [...new Set([card.value?.currency, account.value?.currency, ...CURRENCIES].filter(Boolean))]);
 const statementOptions = computed(() => {
     if (!card.value) return [];
@@ -260,6 +265,7 @@ function remove() {
                 <label for="tx-description">Descripción</label>
                 <DescriptionInput v-if="form.kind !== 'transfer'" inputId="tx-description" v-model="form.description" :kind="form.kind" @pick="pick" />
                 <InputText v-else id="tx-description" v-model="form.description" placeholder="Ej: Ahorro" fluid />
+                <PriceHint v-if="!editing && form.kind !== 'transfer'" :price="autoCat.price.value" :canUse="!form.amount" @use="(l) => (form.amount = l.amount)" />
                 <small v-if="filledFromSuggestion" class="text-muted-color">
                     <i class="pi pi-sparkles text-xs" /> Completado como la última vez. Podés cambiar lo que quieras.
                 </small>
@@ -316,7 +322,7 @@ function remove() {
                     </div>
                 </div>
                 <div class="flex flex-col gap-2">
-                    <label for="tx-category">Categoría</label>
+                    <label for="tx-category" class="flex items-center gap-2">Categoría<span v-if="autoCat.auto.value" class="auto-tag"><i class="pi pi-sparkles" /> Elegida por la descripción</span></label>
                     <CategorySelect inputId="tx-category" v-model="form.categoryId" :kind="categoryKind" :keepId="transaction?.categoryId" />
                 </div>
             </template>

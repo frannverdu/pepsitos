@@ -7,6 +7,8 @@ import { usePrefs } from '@/service/prefs';
 import { applyKey, evalExpr, hasOps, prettyExpr } from '@/utils/keypadExpr';
 import CategorySelect from '@/components/CategorySelect.vue';
 import DescriptionInput from '@/components/DescriptionInput.vue';
+import PriceHint from '@/components/PriceHint.vue';
+import { useAutoCategory } from '@/service/autoCategory';
 import { apiService } from '@/service/api';
 import { checkBudget } from '@/service/budgetCheck';
 import { emojiOf, useCatalog } from '@/service/catalog';
@@ -33,6 +35,7 @@ const INSTALLMENTS = [1, 3, 6, 12];
 
 const quick = ref({ categories: [], last: null });
 const form = ref({});
+const autoCat = useAutoCategory(form, kind);
 const otherCategory = ref(false);
 const dateMode = ref('today');
 const saving = ref(false);
@@ -105,6 +108,7 @@ function defaultSource() {
 }
 
 function reset() {
+    autoCat.reset();
     form.value = {
         amount: null,
         description: '',
@@ -283,10 +287,14 @@ function another() {
                 <div class="flex flex-col gap-2" @focusin="keypadOpen = false">
                     <label for="q-desc" class="text-sm text-muted-color">Descripción</label>
                     <DescriptionInput v-model="form.description" inputId="q-desc" :kind="kind" placeholder="Ej: Kiosco" @pick="pick" />
+                    <PriceHint :price="autoCat.price.value" :canUse="!form.amount" @use="(l) => (form.amount = l.amount)" />
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <span class="text-sm text-muted-color">Categoría</span>
+                    <span class="text-sm text-muted-color flex items-center gap-2">
+                        Categoría
+                        <Transition name="fade"><span v-if="autoCat.auto.value" class="auto-tag"><i class="pi pi-sparkles" /> Elegida por la descripción</span></Transition>
+                    </span>
                     <div class="flex flex-wrap gap-2">
                         <button
                             v-for="c in quick.categories"

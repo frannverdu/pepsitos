@@ -7,6 +7,7 @@ const c = require('../controllers/reportController');
 const router = Router();
 router.use(authUser);
 router.get('/evolution', validate(evolutionQuerySchema, 'query'), c.evolution);
+router.get('/prices', c.prices);
 router.get('/monthly', validate(monthlyQuerySchema, 'query'), c.monthly);
 
 module.exports = router;

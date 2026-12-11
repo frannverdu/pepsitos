@@ -2,9 +2,8 @@ const AppError = require('../utils/AppError');
 const { toCents } = require('../utils/money');
 const { addMonthsToDate } = require('../utils/dates');
 const cardService = require('./cardService');
-const categoryService = require('./categoryService');
 const transactionService = require('./transactionService');
-const { categorize, normalize } = require('./suggestionService');
+const { categorize, keywordCategory, normalize } = require('./suggestionService');
 const statementParser = require('./statementParser');
 
 // Importar un resumen de tarjeta: se lee (texto pegado o, con ANTHROPIC_API_KEY,
@@ -13,41 +12,6 @@ const statementParser = require('./statementParser');
 
 const MODEL = 'claude-opus-5-5';
 
-// Comercios conocidos, para sugerir categoría cuando todavía no hay historial.
-// Cada regla lleva categorías candidatas, de la más específica a la más general:
-// se usa la primera que exista entre las del usuario.
-const KEYWORDS = [
-  [/netflix|disney|hbo|max\.com|prime ?video|amazon prime|youtube|paramount|crunchyroll|star\+/i, ['Streaming', 'Suscripciones']],
-  [/spotify|deezer|tidal|apple music/i, ['Música', 'Suscripciones']],
-  [/apple\.com|icloud|google (one|storage)|chatgpt|openai|claude|anthropic|microsoft|adobe|dropbox|notion/i, ['Software', 'Suscripciones']],
-  [/coto|carrefour|\bdia\b|jumbo|disco|\bvea\b|chango ?mas|la anonima|walmart|supermerc|maxiconsumo|vital|makro/i, ['Supermercado', 'Comida']],
-  [/rappi|pedidos ?ya|delivery|mcdonald|burger king|mostaza/i, ['Delivery', 'Comida']],
-  [/kiosco|almac[eé]n|maxikiosco|polirrubro/i, ['Kiosco y almacén', 'Comida']],
-  [/restaurant|resto|parrilla|cafe|caf[eé]|bar\b|pizzer/i, ['Restaurantes', 'Comida']],
-  [/\bypf\b|shell|axion|puma energy|combustible|nafta/i, ['Combustible', 'Transporte']],
-  [/uber|cabify|didi|taxi/i, ['Taxi y Uber', 'Transporte']],
-  [/sube|subte|tren|colectivo/i, ['Transporte público', 'Transporte']],
-  [/peaje|autopista|ausol|aubasa|estacionamiento/i, ['Peajes y estacionamiento', 'Transporte']],
-  [/farmac|farmacity/i, ['Farmacia', 'Salud']],
-  [/osde|swiss medical|galeno|medif[eé]|omint|sancor salud/i, ['Prepaga', 'Salud']],
-  [/gimnasio|megatlon|sportclub|smart ?fit/i, ['Gimnasio', 'Salud']],
-  [/edenor|edesur|edelap|epec/i, ['Luz', 'Servicios']],
-  [/metrogas|naturgy|camuzzi|litoral gas/i, ['Gas', 'Servicios']],
-  [/aysa|aguas/i, ['Agua', 'Servicios']],
-  [/telecentro|fibertel|\bflow\b|iplan/i, ['Internet', 'Servicios']],
-  [/personal|movistar|claro|tuenti/i, ['Celular', 'Servicios']],
-  [/\biva\b|impuesto|imp\.|percep|db\.?\s?rg|sellos/i, ['Impuestos', 'Impuestos y comisiones']],
-  [/comision|mantenimiento de cuenta|cargo/i, ['Comisiones bancarias', 'Impuestos y comisiones']],
-  [/intereses/i, ['Intereses', 'Impuestos y comisiones']],
-  [/steam|playstation|xbox|nintendo|epic games/i, ['Juegos', 'Entretenimiento']],
-  [/cine|hoyts|cinemark|ticketek|entrada|teatro/i, ['Salidas', 'Eventos', 'Entretenimiento']],
-  [/zara|h&m|falabella|dexter|nike|adidas|grimoldi|kevingston|levi/i, ['Ropa', 'Ropa y cuidado personal']],
-  [/perfumer|peluquer|barber/i, ['Peluquería y cosmética', 'Ropa y cuidado personal']],
-  [/despegar|aerolineas|flybondi|jetsmart|latam|gol linhas/i, ['Pasajes', 'Viajes']],
-  [/booking|airbnb|hotel/i, ['Alojamiento', 'Viajes']],
-  [/fravega|frávega|garbarino|musimundo|easy|sodimac|ikea/i, ['Muebles y electro', 'Hogar']],
-  [/veterinaria|pet ?shop|puppis/i, ['Veterinaria', 'Mascotas']],
-];
 
 const aiEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY);
 
@@ -146,18 +110,6 @@ async function readWithClaude({ data, mediaType, statementMonth, closingDate }) 
 
 // --- Vista previa -------------------------------------------------------------
 
-async function keywordCategory(prisma, userId) {
-  const cats = await categoryService.list(prisma, userId);
-  const byName = new Map(cats.filter((c) => c.kind === 'expense').map((c) => [normalize(c.name), c]));
-  return (description) => {
-    for (const [re, names] of KEYWORDS) {
-      if (!re.test(description)) continue;
-      const c = names.map((n) => byName.get(normalize(n))).find(Boolean);
-      if (c) return { categoryId: c.id, categoryName: c.name, categoryParentName: c.parentName ?? null, source: 'keyword' };
-    }
-    return null;
-  };
-}
 
 // Movimientos del resumen ya cargados que coinciden con una línea (mismo monto y moneda).
 async function existingFor(prisma, card, statementMonth) {

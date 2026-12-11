@@ -39,6 +39,8 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
 - **Buscador**: la lupa de arriba, `Ctrl/Cmd+K` o `/` buscan movimientos, cuentas, tarjetas, categorías y pantallas, y tienen accesos para cargar un gasto o un ingreso.
 - **Accesos directos del ícono**: con la app instalada, mantené apretado el ícono para Nuevo gasto, Nuevo ingreso, Buscar o Movimientos.
 - **Guía de inicio**: los primeros pasos (cuenta, tarjeta, primer gasto, gasto fijo, presupuesto e instalar la app) con su progreso. Se puede saltear cada paso, ocultarla y volver a mostrarla desde Ajustes.
+- **Categoría automática**: mientras escribís la descripción la app elige la categoría (por lo que cargaste antes o, si es la primera vez, por comercios conocidos como Coto, Uber o Netflix). Si elegís otra a mano, se respeta.
+- **Cuánto subió**: al cargar un gasto que ya pagaste antes te muestra el último precio y cuánto cambió contra hace unos meses (con un botón para usarlo). En Reportes, la lista de gastos que se repiten ordenados por cuánto aumentaron.
 - **Tu mes**: un resumen por mes con estadísticas (gasto por día, días sin gastar, el gasto más grande, dónde más volviste, el día de la semana que más gastás...) y logros (ahorrar el 20%, gastar menos que el mes anterior, cumplir los presupuestos, días sin gastar, etc.). Los primeros 7 días de cada mes el inicio y la campanita te muestran los logros del mes que terminó.
 - **Patrimonio (beta)**: FCI, cripto, acciones, bonos, plazos fijos, inmuebles y vehículos, con historial de valores y ganancia sobre lo invertido. Se suma al saldo del resumen.
 - **Varios usuarios**: cada uno con sus propios datos. El administrador los crea desde Ajustes.

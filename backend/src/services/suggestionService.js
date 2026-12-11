@@ -1,5 +1,6 @@
 const { fromDate } = require('../utils/dates');
 const { toNumber } = require('../utils/money');
+const categoryService = require('./categoryService');
 
 // Sugerencias a partir de lo ya cargado: al escribir una descripción se
 // proponen las parecidas con su categoría, cuenta o tarjeta y monto habituales.
@@ -27,7 +28,7 @@ async function history(prisma, userId) {
     where: { userId, kind: { in: ['expense', 'income'] }, description: { not: '' } },
     select: {
       description: true, kind: true, amount: true, currency: true, date: true,
-      categoryId: true, accountId: true, cardId: true,
+      categoryId: true, accountId: true, cardId: true, installmentGroup: true,
       category: { select: { name: true, parent: { select: { name: true } } } },
     },
     orderBy: { date: 'desc' },
@@ -51,10 +52,13 @@ async function history(prisma, userId) {
         accountId: r.accountId,
         cardId: r.cardId,
         categories: new Map(),
+        points: [],
       };
       groups.set(key, g);
     }
     g.count++;
+    // Precios pagados (sin cuotas), del más nuevo al más viejo.
+    if (!r.installmentGroup) g.points.push({ date: fromDate(r.date), amount: toNumber(r.amount), currency: r.currency });
     if (r.categoryId) {
       const c = g.categories.get(r.categoryId) ?? {
         categoryId: r.categoryId,
@@ -128,6 +132,134 @@ async function categorize(prisma, userId, descriptions, kind = 'expense') {
   });
 }
 
+// Comercios conocidos, para sugerir categoría cuando todavía no hay historial.
+// Cada regla lleva categorías candidatas, de la más específica a la más general:
+// se usa la primera que exista entre las del usuario.
+const KEYWORDS = [
+  [/netflix|disney|hbo|max\.com|prime ?video|amazon prime|youtube|paramount|crunchyroll|star\+/i, ['Streaming', 'Suscripciones']],
+  [/spotify|deezer|tidal|apple music/i, ['Música', 'Suscripciones']],
+  [/apple\.com|icloud|google (one|storage)|chatgpt|openai|claude|anthropic|microsoft|adobe|dropbox|notion/i, ['Software', 'Suscripciones']],
+  [/coto|carrefour|\bdia\b|jumbo|disco|\bvea\b|chango ?mas|la anonima|walmart|supermerc|maxiconsumo|vital|makro/i, ['Supermercado', 'Comida']],
+  [/rappi|pedidos ?ya|delivery|mcdonald|burger king|mostaza/i, ['Delivery', 'Comida']],
+  [/kiosco|almac[eé]n|maxikiosco|polirrubro/i, ['Kiosco y almacén', 'Comida']],
+  [/restaurant|resto|parrilla|cafe|caf[eé]|bar\b|pizzer/i, ['Restaurantes', 'Comida']],
+  [/\bypf\b|shell|axion|puma energy|combustible|nafta/i, ['Combustible', 'Transporte']],
+  [/uber|cabify|didi|taxi/i, ['Taxi y Uber', 'Transporte']],
+  [/sube|subte|tren|colectivo/i, ['Transporte público', 'Transporte']],
+  [/peaje|autopista|ausol|aubasa|estacionamiento/i, ['Peajes y estacionamiento', 'Transporte']],
+  [/farmac|farmacity/i, ['Farmacia', 'Salud']],
+  [/osde|swiss medical|galeno|medif[eé]|omint|sancor salud/i, ['Prepaga', 'Salud']],
+  [/gimnasio|megatlon|sportclub|smart ?fit/i, ['Gimnasio', 'Salud']],
+  [/edenor|edesur|edelap|epec/i, ['Luz', 'Servicios']],
+  [/metrogas|naturgy|camuzzi|litoral gas/i, ['Gas', 'Servicios']],
+  [/aysa|aguas/i, ['Agua', 'Servicios']],
+  [/telecentro|fibertel|\bflow\b|iplan/i, ['Internet', 'Servicios']],
+  [/personal|movistar|claro|tuenti/i, ['Celular', 'Servicios']],
+  [/\biva\b|impuesto|imp\.|percep|db\.?\s?rg|sellos/i, ['Impuestos', 'Impuestos y comisiones']],
+  [/comision|mantenimiento de cuenta|cargo/i, ['Comisiones bancarias', 'Impuestos y comisiones']],
+  [/intereses/i, ['Intereses', 'Impuestos y comisiones']],
+  [/steam|playstation|xbox|nintendo|epic games/i, ['Juegos', 'Entretenimiento']],
+  [/cine|hoyts|cinemark|ticketek|entrada|teatro/i, ['Salidas', 'Eventos', 'Entretenimiento']],
+  [/zara|h&m|falabella|dexter|nike|adidas|grimoldi|kevingston|levi/i, ['Ropa', 'Ropa y cuidado personal']],
+  [/perfumer|peluquer|barber/i, ['Peluquería y cosmética', 'Ropa y cuidado personal']],
+  [/despegar|aerolineas|flybondi|jetsmart|latam|gol linhas/i, ['Pasajes', 'Viajes']],
+  [/booking|airbnb|hotel/i, ['Alojamiento', 'Viajes']],
+  [/fravega|frávega|garbarino|musimundo|easy|sodimac|ikea/i, ['Muebles y electro', 'Hogar']],
+  [/veterinaria|pet ?shop|puppis/i, ['Veterinaria', 'Mascotas']],
+];
+
+// Devuelve una función que reconoce comercios conocidos y da la categoría del
+// usuario que corresponde (o null).
+async function keywordCategory(prisma, userId) {
+  const cats = await categoryService.list(prisma, userId);
+  const byName = new Map(cats.filter((c) => c.kind === 'expense').map((c) => [normalize(c.name), c]));
+  return (description) => {
+    for (const [re, names] of KEYWORDS) {
+      if (!re.test(description)) continue;
+      const c = names.map((n) => byName.get(normalize(n))).find(Boolean);
+      if (c) return { categoryId: c.id, categoryName: c.name, categoryParentName: c.parentName ?? null, source: 'keyword' };
+    }
+    return null;
+  };
+}
+
+// --- Cuánto subió ---------------------------------------------------------------
+
+const DAY = 86400000;
+const monthsBetween = (a, b) => (Date.parse(b) - Date.parse(a)) / DAY / 30.44;
+
+// Compara el último precio pagado con uno de hace unos 6 meses (si no hay, de hace
+// un año o de hace 3 meses), en la misma moneda. Null si no hay con qué comparar.
+function priceCompare(points) {
+  const last = points[0];
+  if (!last) return null;
+  const same = points.filter((p) => p.currency === last.currency);
+  for (const [target, min, max] of [[6, 4.5, 8], [12, 10, 14], [3, 2, 4.5]]) {
+    const cands = same.filter((p) => { const m = monthsBetween(p.date, last.date); return m >= min && m <= max; });
+    if (!cands.length) continue;
+    const then = cands.sort((a, b) => Math.abs(monthsBetween(a.date, last.date) - target) - Math.abs(monthsBetween(b.date, last.date) - target))[0];
+    if (!then.amount) continue;
+    return {
+      currency: last.currency,
+      last: { date: last.date, amount: last.amount },
+      then: { date: then.date, amount: then.amount },
+      months: Math.round(monthsBetween(then.date, last.date)),
+      pct: Math.round(((last.amount - then.amount) / then.amount) * 1000) / 10,
+    };
+  }
+  return null;
+}
+
+// Mientras se escribe la descripción: la categoría más probable (por lo cargado
+// antes o, si no hay, por comercios conocidos) y el último precio pagado.
+async function guess(prisma, userId, q, kind = 'expense') {
+  if (!normalize(q)) return null;
+  const groups = await history(prisma, userId);
+  const ranked = rank(groups, q, kind);
+  const withCat = ranked.find((x) => x.g.category && x.s >= 0.6);
+  let category = withCat
+    ? { categoryId: withCat.g.category.categoryId, categoryName: withCat.g.category.categoryName, categoryParentName: withCat.g.category.categoryParentName, source: 'history' }
+    : null;
+  if (!category && kind === 'expense') category = (await keywordCategory(prisma, userId))(q);
+  // El precio solo si la descripción es prácticamente la misma.
+  const same = ranked.find((x) => x.s >= 0.9);
+  const price = same
+    ? { description: same.g.description, count: same.g.count, last: same.g.points[0] ?? null, compare: kind === 'expense' ? priceCompare(same.g.points) : null }
+    : null;
+  if (!category && !price) return null;
+  return { ...(category ?? { categoryId: null, categoryName: null, categoryParentName: null, source: null }), price };
+}
+
+// Gastos que se repiten y cuánto cambiaron de precio (para Reportes).
+async function priceChanges(prisma, userId, now = new Date()) {
+  const todayStr = fromDate(now);
+  const groups = (await history(prisma, userId)).filter((g) => g.kind === 'expense');
+  const out = [];
+  for (const g of groups) {
+    if (g.points.length < 3) continue;
+    if (monthsBetween(g.points[0].date, todayStr) > 2.5) continue; // ya no se paga
+    const c = priceCompare(g.points);
+    if (!c) continue;
+    // Último precio de cada mes, de los últimos 12, para el gráfico chico.
+    const byMonth = new Map();
+    for (const p of g.points) {
+      if (p.currency !== c.currency || monthsBetween(p.date, todayStr) > 12) continue;
+      const m = p.date.slice(0, 7);
+      if (!byMonth.has(m)) byMonth.set(m, p.amount);
+    }
+    out.push({
+      description: g.description,
+      count: g.count,
+      categoryId: g.category?.categoryId ?? null,
+      categoryName: g.category?.categoryName ?? null,
+      categoryParentName: g.category?.categoryParentName ?? null,
+      ...c,
+      series: [...byMonth.entries()].map(([month, amount]) => ({ month, amount })).reverse(),
+    });
+  }
+  return out.sort((a, b) => b.pct - a.pct).slice(0, 30);
+}
+
 // Para la carga rápida: las categorías más usadas en los últimos 4 meses y el
 // último medio de pago (cuenta o tarjeta) usado, de un tipo de movimiento.
 async function quick(prisma, userId, kind = 'expense', now = new Date()) {
@@ -164,4 +296,4 @@ async function quick(prisma, userId, kind = 'expense', now = new Date()) {
   };
 }
 
-module.exports = { suggest, categorize, quick, normalize, tokens };
+module.exports = { suggest, categorize, guess, priceCompare, priceChanges, keywordCategory, quick, normalize, tokens };

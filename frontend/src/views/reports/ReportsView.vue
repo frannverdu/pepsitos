@@ -2,6 +2,7 @@
 import CatDot from '@/components/CatDot.vue';
 import CountUp from '@/components/CountUp.vue';
 import MonthPicker from '@/components/MonthPicker.vue';
+import PriceChanges from '@/components/PriceChanges.vue';
 import { useDarkMode } from '@/layout/useDarkMode';
 import { apiService } from '@/service/api';
 import { emojiOf, useCatalog } from '@/service/catalog';
@@ -201,6 +202,8 @@ const hasData = computed(() => data.value && data.value.series.some((s) => s.inc
                     </DataTable>
                 </template>
             </Card>
+
+            <PriceChanges />
         </template>
     </div>
 </template>
