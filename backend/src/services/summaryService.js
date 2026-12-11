@@ -85,8 +85,9 @@ async function monthly(prisma, user, month = monthOf(today())) {
     baseCurrency: base,
     assets: round2(assets),
     cardDebt: round2(cardDebt),
-    // El patrimonio (inversiones y bienes) se ve solo en su pantalla, no en el saldo.
-    netWorth: round2(assets - cardDebt),
+    // Saldo = lo que hay en las cuentas. Lo que se debe de tarjetas va aparte
+    // (cardDebt) y no se resta; el patrimonio se ve solo en su pantalla.
+    netWorth: round2(assets),
     income: round2(income),
     expense: round2(expense),
     byCategory: [...byCategory.values()]

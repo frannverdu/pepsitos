@@ -184,6 +184,8 @@ describeDb('Funciones nuevas contra MySQL', () => {
     // El patrimonio no se suma al saldo del resumen: se ve solo en su pantalla.
     expect(after.investments).toBeUndefined();
     expect(after.netWorth).toBe(before.netWorth);
+    // El saldo es lo de las cuentas: la deuda de tarjetas no se resta.
+    expect(after.netWorth).toBe(after.assets);
     expect((await api.post('/api/assets', { name: 'X', type: 'other' })).status).toBe(400);
   });
 

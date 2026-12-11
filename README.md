@@ -18,7 +18,7 @@ La estructura sigue la de Ojo del Yeti: rutas → controllers → services → P
   - **Fechas reales**: si el banco corre el cierre de un mes, se cargan las fechas reales y las compras se reacomodan.
   - Estado de cada resumen: próximo, abierto, a pagar, vencido o pagado.
 - **Transferencias** entre cuentas, también con cambio de moneda (por ejemplo, comprar dólares).
-- **Resumen mensual**: saldo, ingresos, gastos y gastos por categoría (con el detalle de cada subcategoría), todo convertido a la moneda principal. Entre pesos y dólares se usa el dólar MEP de cada fecha, que se trae solo (dolarapi.com y argentinadatos.com): no hace falta cargar cotizaciones.
+- **Resumen mensual**: saldo (lo que tenés en tus cuentas; lo que debés de tarjetas se muestra aparte y no se resta), ingresos, gastos y gastos por categoría (con el detalle de cada subcategoría), todo convertido a la moneda principal. Entre pesos y dólares se usa el dólar MEP de cada fecha, que se trae solo (dolarapi.com y argentinadatos.com): no hace falta cargar cotizaciones.
 - **Categorías y subcategorías** (Comida › Supermercado, Transporte › Seguro del auto). Las iniciales ya vienen armadas y se pueden editar. También se crean sin salir del gasto o ingreso: "＋ Nueva" en la carga rápida o "Crear …" al final del selector de categoría.
 - **Ajustes**: marcá "Es un ajuste" en un gasto o ingreso (ej. plata que perdiste o encontraste): mueve el saldo de la cuenta pero no cuenta como gasto ni ingreso en el resumen, los reportes ni los presupuestos.
 - **Forma de pago recordada**: al cargar un gasto o ingreso se propone la cuenta o tarjeta del último que cargaste.
