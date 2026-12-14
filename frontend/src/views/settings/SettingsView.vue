@@ -32,9 +32,15 @@ const tab = ref(TABS.includes(route.query.tab) ? route.query.tab : 'general');
 // General
 const baseCurrency = ref(user.value?.baseCurrency ?? 'ARS');
 async function saveBase(v) {
-    setUser(await apiService.updateMe({ baseCurrency: v }));
-    await reload();
-    toast.add({ severity: 'success', summary: 'Moneda principal actualizada', life: 2000 });
+    try {
+        setUser(await apiService.updateMe({ baseCurrency: v }));
+        await reload();
+        toast.add({ severity: 'success', summary: 'Moneda principal actualizada', life: 2000 });
+    } catch (err) {
+        // No se guardó: el selector vuelve a la moneda que estaba.
+        baseCurrency.value = user.value?.baseCurrency ?? 'ARS';
+        toast.add({ severity: 'error', summary: err.message, life: 3000 });
+    }
 }
 async function exportCsv() {
     try {
@@ -73,7 +79,7 @@ async function deleteAccount() {
     }
 }
 
-watch(baseCurrency, (v, old) => old && v !== old && saveBase(v));
+watch(baseCurrency, (v, old) => old && v !== old && v !== user.value?.baseCurrency && saveBase(v));
 </script>
 
 <template>

@@ -154,7 +154,7 @@ const hasData = computed(() => data.value && data.value.series.some((s) => s.inc
         </Card>
 
         <template v-else>
-            <div class="kpi-row flex sm:grid sm:grid-cols-3 gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory -mx-3 px-3 sm:mx-0 sm:px-0 sm:overflow-visible stagger">
+            <div class="kpi-row flex sm:grid sm:grid-cols-3 gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory scroll-px-3 -mx-3 px-3 sm:mx-0 sm:px-0 sm:overflow-visible stagger">
                 <Card v-for="k in kpis" :key="k.label" class="min-w-[78%] sm:min-w-0 snap-start">
                     <template #content>
                         <div class="flex items-center gap-2 text-muted-color font-medium">

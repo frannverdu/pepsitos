@@ -40,6 +40,12 @@ function openAdd(refund) {
     addDialog.value = true;
 }
 
+// Los resúmenes futuros (con cuotas cargadas) pueden ser muchos: se pliegan para
+// que el abierto y los que hay que pagar queden arriba de todo.
+const showFuture = ref(false);
+const future = computed(() => statements.value.filter((s) => s.status === 'future'));
+const shown = computed(() => (showFuture.value ? statements.value : statements.value.filter((s) => s.status !== 'future')));
+
 const usage = computed(() => (card.value?.creditLimit ? Math.min(100, Math.max(0, Math.round((card.value.used / card.value.creditLimit) * 100))) : 0));
 </script>
 
@@ -72,7 +78,11 @@ const usage = computed(() => (card.value?.creditLimit ? Math.min(100, Math.max(0
 
         <Card :pt="{ body: { class: 'p-0!' } }" class="overflow-hidden">
             <template #content>
-                <DataTable :value="statements" :loading="loading" dataKey="month" rowHover class="cursor-pointer" @row-click="router.push(`/tarjetas/${card.id}/${$event.data.month}`)">
+                <button v-if="future.length" type="button" class="future-toggle" :aria-expanded="showFuture" @click="showFuture = !showFuture">
+                    <i class="pi" :class="showFuture ? 'pi-chevron-up' : 'pi-chevron-down'" />
+                    {{ showFuture ? 'Ocultar los próximos resúmenes' : `Ver ${future.length === 1 ? 'el próximo resumen' : `los próximos ${future.length} resúmenes`} (cuotas)` }}
+                </button>
+                <DataTable :value="shown" :loading="loading" dataKey="month" rowHover class="cursor-pointer" @row-click="router.push(`/tarjetas/${card.id}/${$event.data.month}`)">
                     <Column header="Resumen">
                         <template #body="{ data }">
                             <div class="flex flex-col gap-1">
@@ -96,3 +106,25 @@ const usage = computed(() => (card.value?.creditLimit ? Math.min(100, Math.max(0
     </div>
     <Message v-else severity="warn">Tarjeta no encontrada.</Message>
 </template>
+
+<style scoped>
+.future-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.75rem 1rem;
+    border: 0;
+    border-bottom: 1px solid var(--p-content-border-color);
+    background: transparent;
+    color: var(--p-primary-color);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+}
+.future-toggle:hover {
+    background: var(--p-content-hover-background);
+}
+</style>

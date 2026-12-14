@@ -7,7 +7,7 @@ import PriceHint from '@/components/PriceHint.vue';
 import AmountInput from '@/components/AmountInput.vue';
 import { useRates } from '@/service/rates';
 import { deleteWithUndo } from '@/service/undo';
-import { addMonths, CURRENCIES, fromDateStr, money, monthName, shortDate, toDateStr } from '@/utils/format';
+import { addMonths, CURRENCIES, fromDateStr, money, monthTitle, shortDate, toDateStr } from '@/utils/format';
 import { useToast } from 'primevue/usetoast';
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
@@ -193,7 +193,7 @@ const statementOptions = computed(() => {
     const now = card.value.currentStatement.month;
     const months = new Set([-2, -1, 0, 1, 2, 3].map((i) => addMonths(now, i)));
     if (form.value.statementMonth) months.add(form.value.statementMonth);
-    return [...months].sort().map((m) => ({ label: monthName(m), value: m }));
+    return [...months].sort().map((m) => ({ label: monthTitle(m), value: m }));
 });
 const perInstallment = computed(() => (form.value.amount && form.value.installments > 1 ? form.value.amount / form.value.installments : null));
 
@@ -210,6 +210,14 @@ watch(
             const first = catalog.accounts.find((a) => !a.archived);
             form.value.source = first ? `acc:${first.id}` : null;
         }
+    }
+);
+
+// En una transferencia, si el origen pasa a ser la cuenta de destino, el destino se vacía.
+watch(
+    () => form.value.source,
+    () => {
+        if (form.value.kind === 'transfer' && account.value && form.value.toAccountId === account.value.id) form.value.toAccountId = null;
     }
 );
 

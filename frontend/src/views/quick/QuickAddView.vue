@@ -364,11 +364,12 @@ function another() {
                 </div>
 
                 <label v-if="!isRefund" class="adjust-row" for="q-adjust">
-                    <Checkbox v-model="form.adjustment" binary inputId="q-adjust" />
-                    <span class="flex flex-col">
+                    <span class="flex flex-col flex-1 min-w-0">
                         <span class="font-medium">Es un ajuste</span>
                         <small class="text-muted-color">{{ kind === 'income' ? 'Suma al saldo pero no cuenta como ingreso (ej. plata que encontraste).' : 'Resta del saldo pero no cuenta como gasto (ej. plata que perdiste).' }}</small>
                     </span>
+                    <!-- Igual que en el formulario de movimientos: un interruptor a la derecha. -->
+                    <ToggleSwitch v-model="form.adjustment" inputId="q-adjust" />
                 </label>
 
                 <Message v-if="error" severity="error" size="small">{{ error }}</Message>

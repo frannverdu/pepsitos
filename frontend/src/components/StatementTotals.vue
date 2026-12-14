@@ -10,6 +10,7 @@ const rows = computed(() => Object.entries(props.totals).filter(([, t]) => t.cha
 <template>
     <span class="inline-flex flex-col items-end amount font-semibold">
         <span v-for="[cur, t] in rows" :key="cur">{{ money(t.balance, cur) }}</span>
-        <span v-if="!rows.length" class="text-muted-color font-normal">Sin consumos</span>
+        <!-- Hereda el color: se ve bien sobre la tarjeta de color y en las listas. -->
+        <span v-if="!rows.length" class="font-normal" style="opacity: 0.7">Sin consumos</span>
     </span>
 </template>

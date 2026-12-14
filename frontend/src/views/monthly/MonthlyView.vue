@@ -329,16 +329,19 @@ const week = computed(() => {
     margin-bottom: 0.4rem;
     font-size: 0.85rem;
 }
-.c-violet { background: #ede9fe; color: #6d28d9; }
-.c-sky { background: #e0f2fe; color: #0369a1; }
-.c-amber { background: #fef3c7; color: #b45309; }
-.c-green { background: #dcfce7; color: #15803d; }
-.c-pink { background: #fce7f3; color: #be185d; }
-.c-orange { background: #ffedd5; color: #c2410c; }
-.c-teal { background: #ccfbf1; color: #0f766e; }
-.c-indigo { background: #e0e7ff; color: #4338ca; }
+/* Cada color: fondo claro y letra oscura; en oscuro, fondo apenas teñido y letra clara. */
+.tile-icon { background: var(--tint-bg); color: var(--tint-fg); }
+.c-violet { --tint-bg: #ede9fe; --tint-fg: #6d28d9; --tint-dark: #c4b5fd; }
+.c-sky { --tint-bg: #e0f2fe; --tint-fg: #0369a1; --tint-dark: #7dd3fc; }
+.c-amber { --tint-bg: #fef3c7; --tint-fg: #b45309; --tint-dark: #fcd34d; }
+.c-green { --tint-bg: #dcfce7; --tint-fg: #15803d; --tint-dark: #86efac; }
+.c-pink { --tint-bg: #fce7f3; --tint-fg: #be185d; --tint-dark: #f9a8d4; }
+.c-orange { --tint-bg: #ffedd5; --tint-fg: #c2410c; --tint-dark: #fdba74; }
+.c-teal { --tint-bg: #ccfbf1; --tint-fg: #0f766e; --tint-dark: #5eead4; }
+.c-indigo { --tint-bg: #e0e7ff; --tint-fg: #4338ca; --tint-dark: #a5b4fc; }
 .app-dark .tile-icon {
-    background: var(--p-surface-800);
+    background: color-mix(in srgb, var(--tint-dark) 16%, transparent);
+    color: var(--tint-dark);
 }
 .highlight {
     display: flex;

@@ -270,7 +270,7 @@ async function exportCsv(prisma, userId) {
   const esc = (v) => {
     if (v === null || v === undefined) return '';
     let s = String(v);
-    if (typeof v === 'string' && /^[=+@\t\r]/.test(s)) s = `'${s}`;
+    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return [cols.map((c) => c[1]).join(','), ...rows.map((r) => cols.map(([k]) => esc(r[k])).join(','))].join('\n');

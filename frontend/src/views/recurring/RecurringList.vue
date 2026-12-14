@@ -148,7 +148,7 @@ const canAdd = computed(() => catalog.accounts.length || catalog.cards.length);
                                     <span class="font-medium truncate">{{ r.description }}</span>
                                     <Tag v-if="!r.autoCreate" value="Manual" severity="secondary" class="text-xs!" />
                                 </span>
-                                <span class="block text-xs text-muted-color truncate">
+                                <span class="block text-xs text-muted-color line-clamp-2">
                                     {{ frequencyText(r.frequency, r.interval) }} · {{ r.active ? `próximo ${when(r)}` : r.endDate ? `terminó el ${shortDate(r.endDate)}` : 'pausado' }} · {{ categoryLabel(r.categoryName, r.categoryParentName) }}
                                 </span>
                             </span>

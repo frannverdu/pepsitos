@@ -52,6 +52,14 @@ app.use(PrimeVue, {
 app.use(ToastService);
 app.use(ConfirmationService);
 app.directive('tooltip', Tooltip);
+// Red de seguridad: un error de la API que ninguna pantalla atrapó (por ejemplo al
+// borrar desde una confirmación) se muestra en vez de fallar en silencio.
+window.addEventListener('unhandledrejection', (e) => {
+    const err = e.reason;
+    if (!err?.api || err.status === 401) return;
+    e.preventDefault();
+    app.config.globalProperties.$toast?.add({ severity: 'error', summary: err.message, life: 4000 });
+});
 keepFocusVisible();
 sheetSwipe();
 

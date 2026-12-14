@@ -70,7 +70,7 @@ const goTo = (a) => router.push({ path: '/movimientos', query: { cuenta: a.id } 
                 <template #content>
                     <div class="flex flex-col gap-3">
                         <div class="flex items-center gap-3">
-                            <span class="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0" :style="{ background: a.color ?? 'var(--p-primary-color)' }">
+                            <span class="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0" :style="{ background: a.color || 'var(--p-primary-600)' }">
                                 <i :class="accountType(a.type).icon" />
                             </span>
                             <div class="flex-1 min-w-0">
@@ -88,7 +88,7 @@ const goTo = (a) => router.push({ path: '/movimientos', query: { cuenta: a.id } 
                                 <small v-else-if="trend" class="text-muted-color">Sin cambios en 30 días</small>
                             </div>
                             <div class="w-28 shrink-0">
-                                <Sparkline v-if="moved(trendOf(a))" :points="trendOf(a).points" :color="a.color ?? 'var(--p-primary-color)'" :height="44" />
+                                <Sparkline v-if="moved(trendOf(a))" :points="trendOf(a).points" :color="a.color || 'var(--p-primary-color)'" :height="44" />
                             </div>
                         </div>
                     </div>

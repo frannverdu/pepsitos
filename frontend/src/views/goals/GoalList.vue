@@ -119,7 +119,7 @@ const expanded = ref(null);
                 <template #content>
                     <div class="flex flex-col gap-3">
                         <div class="flex items-start gap-3">
-                            <span class="flex items-center justify-center w-10 h-10 rounded-full shrink-0 text-white" :style="{ background: g.color || 'var(--p-primary-color)' }">
+                            <span class="flex items-center justify-center w-10 h-10 rounded-full shrink-0 text-white" :style="{ background: g.color || 'var(--p-primary-600)' }">
                                 <i :class="g.done ? 'pi pi-check' : 'pi pi-flag'" />
                             </span>
                             <div class="flex-1 min-w-0">

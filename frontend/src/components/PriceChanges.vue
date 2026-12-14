@@ -61,7 +61,7 @@ function spark(series) {
                     <CatDot :emoji="emojiOf(r.categoryId)" :color="colorOf(r.categoryId)" size="lg" />
                     <div class="min-w-0 flex-1">
                         <div class="font-medium truncate">{{ r.description }}</div>
-                        <div class="text-xs text-muted-color truncate">
+                        <div class="text-xs text-muted-color line-clamp-2">
                             {{ categoryLabel(r.categoryName, r.categoryParentName) }} · hace {{ r.months }} {{ r.months === 1 ? 'mes' : 'meses' }} {{ money(r.then.amount, r.currency) }}
                         </div>
                     </div>

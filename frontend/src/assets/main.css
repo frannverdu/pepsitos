@@ -402,3 +402,11 @@ body {
         padding-bottom: max(1.125rem, env(safe-area-inset-bottom));
     }
 }
+
+/* Interruptores, radios y checks al lado de un texto largo: en un contenedor
+   flex se achicaban y quedaban como un medio círculo. */
+.p-toggleswitch,
+.p-radiobutton,
+.p-checkbox {
+    flex-shrink: 0;
+}

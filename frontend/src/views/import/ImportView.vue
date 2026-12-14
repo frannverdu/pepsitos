@@ -2,7 +2,7 @@
 import CategorySelect from '@/components/CategorySelect.vue';
 import { apiService } from '@/service/api';
 import { useCatalog } from '@/service/catalog';
-import { addMonths, categoryLabel, money, monthName, shortDate } from '@/utils/format';
+import { addMonths, categoryLabel, money, monthName, monthTitle, shortDate } from '@/utils/format';
 import { pdfText } from '@/utils/pdfText';
 import { useToast } from 'primevue/usetoast';
 import { computed, nextTick, ref, watch } from 'vue';
@@ -112,7 +112,7 @@ const months = computed(() => {
     const list = [-4, -3, -2, -1, 0, 1].map((i) => addMonths(open, i));
     const chosen = result.value.statementMonth;
     if (!list.includes(chosen)) list.push(chosen);
-    return list.sort().map((m) => ({ value: m, label: monthName(m), note: m === open ? 'abierto' : m > open ? 'próximo' : null }));
+    return list.sort().map((m) => ({ value: m, label: monthTitle(m), note: m === open ? 'abierto' : m > open ? 'próximo' : null }));
 });
 
 function back() {
@@ -306,7 +306,7 @@ async function commit() {
                                 :disabled="refreshing"
                                 @click="chooseCard(c.id)"
                             >
-                                <span class="swatch" :style="{ background: c.color || 'var(--p-primary-color)' }"><i class="pi pi-credit-card" /></span>
+                                <span class="swatch" :style="{ background: c.color || 'var(--p-primary-600)' }"><i class="pi pi-credit-card" /></span>
                                 <span class="truncate">{{ c.name }}</span>
                                 <Tag v-if="c.id === result.cardId && result.detected.card" value="Detectada" severity="success" class="text-xs! py-0!" />
                             </button>

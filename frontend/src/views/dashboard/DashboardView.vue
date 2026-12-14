@@ -273,7 +273,7 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
                         <ul class="list-none p-0 m-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <li v-for="a in data?.accounts ?? []" :key="a.id">
                                 <router-link :to="{ path: '/movimientos', query: { cuenta: a.id } }" class="row-link">
-                                    <span class="icon-chip text-white" :style="{ background: a.color }"><i :class="accountType(a.type).icon" /></span>
+                                    <span class="icon-chip text-white" :style="{ background: a.color || 'var(--p-primary-600)' }"><i :class="accountType(a.type).icon" /></span>
                                     <span class="flex-1 min-w-0 truncate font-medium">{{ a.name }}</span>
                                     <span class="amount font-semibold" :class="{ 'text-red-500': a.balance < 0 }">{{ money(a.balance, a.currency) }}</span>
                                 </router-link>
@@ -290,7 +290,7 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
                         <ul class="list-none p-0 m-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <li v-for="c in data?.cards ?? []" :key="c.id">
                                 <router-link :to="`/tarjetas/${c.id}`" class="row-link items-start!">
-                                    <span class="icon-chip text-white" :style="{ background: c.color }"><i class="pi pi-credit-card" /></span>
+                                    <span class="icon-chip text-white" :style="{ background: c.color || 'var(--p-primary-600)' }"><i class="pi pi-credit-card" /></span>
                                     <span class="flex-1 min-w-0">
                                         <span class="block font-medium truncate">{{ c.name }}</span>
                                         <small class="text-muted-color">Cierra {{ shortDate(c.currentStatement.closingDate) }}</small>

@@ -21,11 +21,17 @@ async function send(endpoint, options = {}) {
     const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
     if (token.value) headers.Authorization = `Bearer ${token.value}`;
 
-    const response = await fetch(`${BASE_URL}${endpoint}`, {
-        ...options,
-        headers,
-        body: options.body === undefined ? undefined : JSON.stringify(options.body)
-    });
+    let response;
+    try {
+        response = await fetch(`${BASE_URL}${endpoint}`, {
+            ...options,
+            headers,
+            body: options.body === undefined ? undefined : JSON.stringify(options.body)
+        });
+    } catch {
+        // Sin internet o el servidor no responde: el navegador da un "Failed to fetch" en inglés.
+        throw Object.assign(new Error('No hay conexión con el servidor. Revisá tu internet y probá de nuevo.'), { status: 0, api: true });
+    }
 
     if (response.status === 204) return null;
     const data = await response.json().catch(() => ({}));
@@ -35,7 +41,8 @@ async function send(endpoint, options = {}) {
             // La sesión venció o se cerró (por ejemplo, cambiaron la contraseña en otro dispositivo).
             import('./session').then((m) => m.signOut({ server: false }));
         }
-        throw Object.assign(new Error(data.error || `Error ${response.status}`), { status: response.status });
+        const fallback = response.status >= 500 ? 'Algo falló en el servidor. Probá de nuevo en un rato.' : `Error ${response.status}`;
+        throw Object.assign(new Error(data.error || fallback), { status: response.status, api: true });
     }
     return data;
 }
@@ -163,12 +170,15 @@ export const apiService = {
     // Descarga del CSV con el token.
     async downloadCsv() {
         const { token } = useAuthStore();
-        const res = await fetch(`${BASE_URL}/transactions/export.csv`, { headers: { Authorization: `Bearer ${token.value}` } });
-        if (!res.ok) throw new Error(`Error ${res.status}`);
+        const res = await fetch(`${BASE_URL}/transactions/export.csv`, { headers: { Authorization: `Bearer ${token.value}` } }).catch(() => {
+            throw new Error('No hay conexión con el servidor. Revisá tu internet y probá de nuevo.');
+        });
+        if (!res.ok) throw new Error(`No se pudo descargar (error ${res.status})`);
         const match = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '');
         const url = URL.createObjectURL(await res.blob());
         const a = Object.assign(document.createElement('a'), { href: url, download: match ? match[1] : 'pepsitos.csv' });
         a.click();
-        URL.revokeObjectURL(url);
+        // Safari y Firefox empiezan la descarga después del click: se libera un rato más tarde.
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
     }
 };

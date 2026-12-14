@@ -30,6 +30,12 @@ export function monthName(ym) {
     return `${MONTHS[m - 1]} ${y}`;
 }
 
+// Para títulos y opciones de una lista: "Diciembre 2026".
+export const monthTitle = (ym) => {
+    const s = monthName(ym);
+    return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
 export function shortDate(d) {
     if (!d) return '';
     const [y, m, day] = d.split('-');

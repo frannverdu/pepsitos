@@ -185,7 +185,8 @@ async function overview(prisma, user, months = 12, display = null) {
   let investedValue = 0;
   for (const a of assets) {
     const v = toTarget(toNumber(a.value), a.currency);
-    values[a.id] = v;
+    // Sin cotización el valor convertido sale 0: el front no muestra "≈ $ 0,00".
+    values[a.id] = v === 0 && toNumber(a.value) ? null : v;
     total += v;
     byType[a.type] = (byType[a.type] ?? 0) + v;
     if (a.invested !== null) {
