@@ -151,6 +151,8 @@ onMounted(() => {
             () => {
                 loadTxDialog().catch(() => {});
                 loadSearch().catch(() => {});
+                // Los gráficos ya no frenan la primera carga: se bajan acá, en un momento libre.
+                import('vue3-apexcharts').catch(() => {});
                 for (const r of router.getRoutes()) {
                     const c = r.components?.default;
                     if (typeof c === 'function') c().catch(() => {});

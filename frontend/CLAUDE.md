@@ -7,6 +7,7 @@ Vue 3 + Vite + **PrimeVue 5** con el tema por defecto (**Aura**, sin preset prop
 - **Licencia**: PrimeVue 5 muestra un aviso si no recibe una licencia PrimeUI. Se lee de `VITE_PRIMEUI_LICENSE` (`.env.local`, ver `.env.example`).
 - **Capa CSS**: PrimeVue va en `cssLayer` `primevue` (ver `main.js`). Sin eso sus estilos le ganan a las utilidades de Tailwind (por ejemplo `text-right` en las celdas de `DataTable`).
 - **InputNumber** actualiza el `v-model` recién al perder el foco: no deshabilitar el botón de guardar según ese valor; validar al guardar.
+- **Gráficos**: usar `components/LazyChart.vue` (no importar `vue3-apexcharts` directo): ApexCharts se baja recién al mostrar un gráfico, o en un momento libre desde `AppLayout`.
 - **ApexCharts** pinta con atributos SVG, que no aceptan `var(--p-...)`: pasar colores concretos según el modo oscuro.
 - Modo oscuro: clase `.app-dark` en `<html>` (`layout/useDarkMode.js`). En oscuro `primary.color` es violeta 400 (texto, bordes, foco) y los botones llenos usan violeta 600 con letra blanca (`theme/preset.js`); para fondos propios con letra blanca usar `var(--p-primary-600)`, no `--p-primary-color`.
 - **Diálogos en el celular** (≤575px): `main.css` los convierte en hoja que sube desde abajo (menos los de `position="top"`, como el buscador) y `utils/sheetSwipe.js` los cierra al arrastrar la cabecera hacia abajo. No hace falta nada en cada `Dialog`.

@@ -8,7 +8,7 @@ import { apiService } from '@/service/api';
 import { emojiOf, useCatalog } from '@/service/catalog';
 import { currentMonth, money, monthName } from '@/utils/format';
 import { computed, ref, watch } from 'vue';
-import VueApexCharts from 'vue3-apexcharts';
+import VueApexCharts from '@/components/LazyChart.vue';
 
 const { catalog } = useCatalog();
 const { dark } = useDarkMode();

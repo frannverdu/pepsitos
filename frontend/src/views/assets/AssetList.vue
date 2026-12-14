@@ -8,7 +8,7 @@ import { ASSET_TYPES, assetType, CURRENCIES, money, monthName, shortDate, toDate
 import { useConfirm } from 'primevue/useconfirm';
 import { useToast } from 'primevue/usetoast';
 import { computed, onMounted, ref } from 'vue';
-import VueApexCharts from 'vue3-apexcharts';
+import VueApexCharts from '@/components/LazyChart.vue';
 
 // Patrimonio (beta): inversiones y bienes con su valor a lo largo del tiempo.
 const toast = useToast();

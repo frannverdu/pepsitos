@@ -16,7 +16,7 @@ import { emojiOf, useCatalog } from '@/service/catalog';
 import { useReminders } from '@/service/reminders';
 import { accountType, addMonths, categoryLabel, currentMonth, money, monthName, shortDate, STATEMENT_STATUS } from '@/utils/format';
 import { computed, ref, watch } from 'vue';
-import VueApexCharts from 'vue3-apexcharts';
+import VueApexCharts from '@/components/LazyChart.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useDarkMode } from '@/layout/useDarkMode';
 

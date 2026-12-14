@@ -74,12 +74,14 @@ const creating = ref(null);
 const saving = ref(false);
 function openNew(direction = 'lent') {
     const currency = user.value?.baseCurrency ?? 'ARS';
-    creating.value = { direction, person: '', amount: null, currency, date: new Date(), accountId: accountsIn(currency)[0]?.id ?? null, dueDate: null, note: '' };
+    // Arranca sin cuenta: mover el saldo de una cuenta lo elige la persona.
+    creating.value = { direction, person: '', amount: null, currency, date: new Date(), accountId: null, dueDate: null, note: '' };
 }
 watch(
     () => creating.value?.currency,
     (c, before) => {
-        if (creating.value && before && c !== before) creating.value.accountId = accountsIn(c)[0]?.id ?? null;
+        // La cuenta elegida tiene que ser de la moneda del préstamo.
+        if (creating.value && before && c !== before && !accountsIn(c).some((a) => a.id === creating.value.accountId)) creating.value.accountId = null;
     }
 );
 async function create() {
@@ -111,7 +113,8 @@ async function create() {
 // Devolución o sumar al préstamo.
 const entry = ref(null);
 function openEntry(l, kind) {
-    const accountId = l.accountId && accountsIn(l.currency).some((a) => a.id === l.accountId) ? l.accountId : (accountsIn(l.currency)[0]?.id ?? null);
+    // La misma cuenta que se usó en el préstamo; si no se usó ninguna, tampoco ahora.
+    const accountId = l.accountId && accountsIn(l.currency).some((a) => a.id === l.accountId) ? l.accountId : null;
     entry.value = { loan: l, kind, amount: kind === 'payment' ? l.balance : null, date: new Date(), accountId, note: '' };
 }
 const entryTitle = computed(() => {
@@ -343,7 +346,7 @@ function removeLoan() {
             <div class="flex flex-col gap-2">
                 <label for="l-acc">{{ creating.direction === 'lent' ? 'Salió de' : 'Entró en' }}</label>
                 <Select inputId="l-acc" v-model="creating.accountId" :options="accountOptions(creating.currency)" optionLabel="name" optionValue="id" fluid />
-                <small class="text-muted-color">Mueve el saldo de la cuenta, pero no cuenta como {{ creating.direction === 'lent' ? 'gasto' : 'ingreso' }}.</small>
+                <small class="text-muted-color">{{ creating.accountId ? `Mueve el saldo de la cuenta, pero no cuenta como ${creating.direction === 'lent' ? 'gasto' : 'ingreso'}.` : 'No mueve el saldo de ninguna cuenta.' }}</small>
             </div>
             <div class="flex flex-col gap-2">
                 <label for="l-note">Nota (opcional)</label>
