@@ -79,6 +79,9 @@ const categoryName = computed(() => {
 const prefs = usePrefs();
 const expr = ref('');
 const keypadOpen = ref(true);
+// Como en AmountInput: el teclado de la app es para pantallas táctiles; en la compu se escribe el monto.
+const touch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+const useKeypad = computed(() => prefs.keypad && touch);
 watch(expr, (v) => (form.value.amount = evalExpr(v) || null));
 // Si el monto cambia por otro lado (por ejemplo, al elegir una descripción anterior).
 watch(
@@ -123,7 +126,7 @@ function reset() {
     keypadOpen.value = true;
     dateMode.value = 'today';
     error.value = null;
-    if (!prefs.keypad) nextTick(() => amountWrap.value?.querySelector('input')?.focus());
+    if (!useKeypad.value) nextTick(() => amountWrap.value?.querySelector('input')?.focus());
 }
 
 async function loadQuick() {
@@ -255,6 +258,7 @@ function another() {
                 <div ref="amountWrap" class="amount-box relative flex flex-col items-center gap-1">
                     <label for="q-amount" class="text-sm text-muted-color">{{ kind === 'income' ? 'Cuánto entró' : isRefund ? 'Cuánto te devolvieron' : 'Cuánto gastaste' }} ({{ currency }})</label>
                     <button
+                        v-if="touch"
                         type="button"
                         class="kb-toggle"
                         data-keypad-trigger="main"
@@ -264,7 +268,7 @@ function another() {
                     >
                         <i class="pi" :class="prefs.keypad ? 'pi-mobile' : 'pi-calculator'" />
                     </button>
-                    <button v-if="prefs.keypad" id="q-amount" type="button" class="amount-display" :class="{ active: keypadOpen }" data-keypad-trigger="main" @click="keypadOpen = true">
+                    <button v-if="useKeypad" id="q-amount" type="button" class="amount-display" :class="{ active: keypadOpen }" data-keypad-trigger="main" @click="keypadOpen = true">
                         <small v-if="hasOps(expr)" class="expr amount">{{ prettyExpr(expr) }}</small>
                         <span class="amount-big amount" :class="{ empty: !expr }">{{ hasOps(expr) ? '= ' : '' }}{{ expr ? shownAmount : '0' }}<span v-if="keypadOpen" class="caret" /></span>
                     </button>
@@ -283,7 +287,7 @@ function another() {
                     />
                 </div>
                 <KeypadSheet
-                    v-if="prefs.keypad"
+                    v-if="useKeypad"
                     v-model="expr"
                     v-model:open="keypadOpen"
                     :label="kind === 'income' ? 'Cuánto entró' : 'Cuánto gastaste'"
@@ -374,7 +378,7 @@ function another() {
 
                 <Message v-if="error" severity="error" size="small">{{ error }}</Message>
                 <!-- Lugar para poder ver todo el formulario con el teclado abierto. -->
-                <div class="kp-spacer" :class="{ on: prefs.keypad && keypadOpen }" aria-hidden="true" />
+                <div class="kp-spacer" :class="{ on: useKeypad && keypadOpen }" aria-hidden="true" />
 
                 <div class="fixed bottom-0 inset-x-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-surface-0/95 dark:bg-surface-900/95 backdrop-blur border-t border-surface">
                     <div class="max-w-md mx-auto">

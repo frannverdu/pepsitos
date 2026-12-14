@@ -73,15 +73,19 @@ function remove() {
 watch(visible, (v) => {
     if (!v) return;
     error.value = null;
+    const currency = user.value?.baseCurrency ?? 'ARS';
+    // Se propone una cuenta en la moneda de la tarjeta (no la primera de la lista, que podía ser la de dólares).
+    const active = catalog.accounts.filter((a) => !a.archived);
+    const payAccount = active.find((a) => a.currency === currency && a.type === 'bank') ?? active.find((a) => a.currency === currency) ?? active[0];
     form.value = props.card
         ? { ...props.card }
         : {
               name: '',
-              currency: user.value?.baseCurrency ?? 'ARS',
+              currency,
               creditLimit: null,
               closingDay: 25,
               dueDay: 5,
-              payAccountId: catalog.accounts.find((a) => !a.archived)?.id ?? null,
+              payAccountId: payAccount?.id ?? null,
               color: COLORS[1]
           };
 }, { immediate: true });
