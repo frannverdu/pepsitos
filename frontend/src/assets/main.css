@@ -400,9 +400,14 @@ body {
     margin: 0 -1.125rem -1.125rem;
     padding: 0.75rem 1.125rem 1.125rem;
     background: var(--p-dialog-background);
+    /* Las esquinas de abajo del diálogo son redondas: si el fondo fuera cuadrado las taparía
+       (queda adentro del borde, por eso 1px menos). */
+    border-radius: 0 0 calc(var(--p-dialog-border-radius) - 1px) calc(var(--p-dialog-border-radius) - 1px);
 }
 @media (max-width: 575px) {
     .p-dialog-content form > div:last-child:has(> button[type='submit']) {
+        /* En el celular la hoja llega al borde de abajo y no tiene esquinas redondas abajo. */
+        border-radius: 0;
         border-top: 1px solid var(--p-content-border-color);
         padding-bottom: max(1.125rem, env(safe-area-inset-bottom));
     }
