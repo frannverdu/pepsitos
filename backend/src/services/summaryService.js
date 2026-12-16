@@ -75,14 +75,18 @@ async function monthly(prisma, user, month = monthOf(today())) {
     byCategory.set(topId, top);
   }
 
-  // Deuda de tarjetas: lo consumido menos reintegros y pagos, por moneda.
+  // Deuda de tarjetas: lo consumido menos reintegros y pagos, por moneda (lo comprado
+  // en dólares se debe en dólares, ver cardService.debtOf).
   const debt = {};
   const charges = await prisma.transaction.groupBy({
-    by: ['kind', 'currency'],
+    by: ['kind', 'currency', 'originalCurrency'],
     where: { userId: user.id, cardId: { not: null }, kind: { in: ['expense', 'income'] } },
-    _sum: { amount: true },
+    _sum: { amount: true, originalAmount: true },
   });
-  for (const r of charges) debt[r.currency] = (debt[r.currency] ?? 0) + (r.kind === 'expense' ? 1 : -1) * toNumber(r._sum.amount);
+  for (const r of charges) {
+    const owed = cardService.debtOf(r.currency, r._sum.amount, r.originalCurrency, r._sum.originalAmount);
+    debt[owed.currency] = (debt[owed.currency] ?? 0) + (r.kind === 'expense' ? 1 : -1) * toNumber(owed.amount);
+  }
   const payments = await prisma.transaction.groupBy({
     by: ['toCurrency'],
     where: { userId: user.id, kind: 'card_payment' },

@@ -19,6 +19,14 @@ async function overridesFor(prisma, cardId) {
 
 // Totales de todos los resúmenes de una tarjeta, en centavos:
 // mes -> moneda -> { charged, refunded, paid }.
+// Un consumo con precio en otra moneda (US$ 3,75 que costaron $ 6.160) se le debe a la
+// tarjeta en esa moneda: va al total en dólares, no al de pesos. Lo cobrado en pesos es
+// lo que costó (cuenta para gastos y reportes), no lo que pide la tarjeta.
+// Moneda y monto que se le deben a la tarjeta por un consumo (o una suma de consumos).
+function debtOf(currency, amount, originalCurrency, originalAmount) {
+  return originalCurrency ? { currency: originalCurrency, amount: originalAmount } : { currency, amount };
+}
+
 async function totalsByMonth(prisma, cardId) {
   const map = {};
   const slot = (m, cur) => {
@@ -26,12 +34,13 @@ async function totalsByMonth(prisma, cardId) {
     return (map[m][cur] ??= { charged: 0, refunded: 0, paid: 0 });
   };
   const charges = await prisma.transaction.groupBy({
-    by: ['statementMonth', 'kind', 'currency'],
+    by: ['statementMonth', 'kind', 'currency', 'originalCurrency'],
     where: { cardId, kind: { in: ['expense', 'income'] } },
-    _sum: { amount: true },
+    _sum: { amount: true, originalAmount: true },
   });
   for (const r of charges) {
-    slot(r.statementMonth, r.currency)[r.kind === 'expense' ? 'charged' : 'refunded'] += toCents(r._sum.amount);
+    const owed = debtOf(r.currency, r._sum.amount, r.originalCurrency, r._sum.originalAmount);
+    slot(r.statementMonth, owed.currency)[r.kind === 'expense' ? 'charged' : 'refunded'] += toCents(owed.amount);
   }
   const payments = await prisma.transaction.groupBy({
     by: ['statementMonth', 'toCurrency'],
@@ -231,7 +240,7 @@ async function upcoming(prisma, userId, { now = today(), months = 6 } = {}) {
     for (let m = addMonths(current, -6); m <= addMonths(current, months); m = addMonths(m, 1)) stMonths.push(m);
     const parts = await prisma.transaction.findMany({
       where: { cardId: card.id, kind: 'expense', installmentTotal: { gt: 1 }, statementMonth: { in: stMonths } },
-      select: { statementMonth: true, currency: true, amount: true, installmentNumber: true, installmentTotal: true },
+      select: { statementMonth: true, currency: true, amount: true, originalCurrency: true, originalAmount: true, installmentNumber: true, installmentTotal: true },
     });
     for (const ym of stMonths) {
       const info = statementInfo(card, ym, overrides, totals, now);
@@ -243,7 +252,8 @@ async function upcoming(prisma, userId, { now = today(), months = 6 } = {}) {
       if (!b) continue;
       for (const [cur, v] of Object.entries(amounts)) add(b.totals, cur, toCents(v));
       for (const p of parts.filter((x) => x.statementMonth === ym)) {
-        add(b.installments, p.currency, toCents(p.amount));
+        const owed = debtOf(p.currency, p.amount, p.originalCurrency, p.originalAmount);
+        add(b.installments, owed.currency, toCents(owed.amount));
         if (p.installmentNumber === p.installmentTotal) b.ending += 1;
       }
       // Los vencidos de una misma tarjeta van juntos, en una sola fila.
@@ -271,6 +281,6 @@ async function upcoming(prisma, userId, { now = today(), months = 6 } = {}) {
 }
 
 module.exports = {
-  getOwned, overridesFor, totalsByMonth, statementInfo, list, get, create, update, remove,
+  getOwned, overridesFor, debtOf, totalsByMonth, statementInfo, list, get, create, update, remove,
   listStatements, getStatement, setStatementDates, reassignStatements, upcoming,
 };

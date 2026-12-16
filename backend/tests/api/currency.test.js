@@ -94,19 +94,19 @@ describeDb('Pesos y dólares', () => {
   test('tarjeta con consumos en pesos y en dólares: no toca el saldo, la deuda va aparte', async () => {
     await api.post('/api/transactions', { kind: 'expense', cardId: card.id, amount: 20, currency: 'USD', description: 'Spotify' });
     await api.post('/api/transactions', { kind: 'expense', cardId: card.id, amount: 30000, description: 'Super' });
-    // Un consumo en dólares que la tarjeta cobra en pesos.
+    // Un consumo de US$ 5 que costó $ 5.200: como gasto cuentan los pesos, pero a la tarjeta se le deben los dólares.
     await api.post('/api/transactions', {
       kind: 'expense', cardId: card.id, amount: 5200, currency: 'ARS', originalAmount: 5, originalCurrency: 'USD', description: 'App',
     });
     expect(await balance(ars.id)).toBe(89500);
     const s = (await api.get('/api/summary')).body;
-    expect(s.cardDebt).toBe(20 * 1000 + 30000 + 5200);
+    expect(s.cardDebt).toBe(20 * 1000 + 30000 + 5 * 1000);
     expect(s.assets).toBe(89500 + 950000);
     expect(s.expense).toBe(10500 + 50000 + 20000 + 30000 + 5200);
     const c = (await api.get(`/api/cards/${card.id}/statements`)).body;
     const st = c.find((x) => x.totals?.USD || x.totals?.ARS);
-    expect(st.totals.USD.balance).toBe(20);
-    expect(st.totals.ARS.balance).toBe(35200);
+    expect(st.totals.USD.balance).toBe(25);
+    expect(st.totals.ARS.balance).toBe(30000);
   });
 
   test('pagar la parte en dólares del resumen con pesos: salen pesos y baja la deuda en dólares', async () => {
@@ -116,10 +116,10 @@ describeDb('Pesos y dólares', () => {
     });
     expect(await balance(ars.id)).toBe(89500 - 21000);
     const after = (await api.get(`/api/cards/${card.id}/statements`)).body.find((x) => x.month === st.month);
-    expect(after.totals.USD.balance).toBe(0);
-    expect(after.totals.ARS.balance).toBe(35200);
+    expect(after.totals.USD.balance).toBe(5);
+    expect(after.totals.ARS.balance).toBe(30000);
     const s = (await api.get('/api/summary')).body;
-    expect(s.cardDebt).toBe(35200);
+    expect(s.cardDebt).toBe(30000 + 5 * 1000);
     // El pago no es un gasto nuevo (el gasto ya se contó al consumir).
     expect(s.expense).toBe(10500 + 50000 + 20000 + 30000 + 5200);
   });
@@ -129,7 +129,7 @@ describeDb('Pesos y dólares', () => {
     const st = (await api.get(`/api/cards/${card.id}/statements`)).body.find((x) => x.totals?.USD?.balance > 0);
     await api.post('/api/transactions', { kind: 'card_payment', accountId: usd.id, cardId: card.id, amount: 7, toCurrency: 'USD', statementMonth: st.month });
     expect(await balance(usd.id)).toBe(943);
-    expect((await api.get('/api/summary')).body.cardDebt).toBe(35200);
+    expect((await api.get('/api/summary')).body.cardDebt).toBe(30000 + 5 * 1000);
   });
 
   test('transferencia de pesos a dólares (compra de dólares)', async () => {

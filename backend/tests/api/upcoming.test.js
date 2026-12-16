@@ -110,6 +110,14 @@ describeDb('Lo que viene y emojis', () => {
     expect(c.body).toHaveLength(3);
     for (const t of c.body) expect(t).toMatchObject({ amount: 120000, currency: 'ARS', originalAmount: 100, originalCurrency: 'USD' });
 
+    // A la tarjeta se le deben los dólares: cada cuota suma US$ 100 al resumen y nada a los pesos.
+    const before = (await get(`/api/cards/${card.id}/statements/${c.body[0].statementMonth}`)).body.totals;
+    expect(before.USD.charged).toBeGreaterThanOrEqual(100);
+    const othersArs = (await get(`/api/cards/${card.id}/statements/${c.body[0].statementMonth}`)).body.items
+      .filter((t) => t.currency === 'ARS' && !t.originalCurrency && t.kind === 'expense')
+      .reduce((s, t) => s + Math.round(t.amount * 100), 0) / 100;
+    expect(before.ARS?.charged ?? 0).toBeCloseTo(othersArs, 2);
+
     // Se puede corregir lo cobrado y el precio.
     const e = await patch(`/api/transactions/${r.body[0].id}`, { amount: 12500, originalAmount: 10.5 });
     expect(e.status).toBe(200);
