@@ -2,7 +2,7 @@
 import CategorySelect from '@/components/CategorySelect.vue';
 import { apiService } from '@/service/api';
 import { useCatalog } from '@/service/catalog';
-import { addMonths, categoryLabel, money, monthName, shortDate } from '@/utils/format';
+import { addMonths, categoryLabel, CURRENCIES, money, monthName, shortDate } from '@/utils/format';
 import { pdfText } from '@/utils/pdfText';
 import { useToast } from 'primevue/usetoast';
 import { computed, nextTick, ref, watch } from 'vue';
@@ -79,6 +79,7 @@ async function loadPreview(target) {
             ...i,
             description: old.description,
             categoryId: old.categoryId,
+            currency: old.currency,
             categorySource: old.categoryId === i.categoryId ? i.categorySource : old.categorySource,
             touched: old.touched,
             selected: old.touched ? old.selected : !i.duplicateOf
@@ -91,6 +92,9 @@ async function loadPreview(target) {
 }
 
 const card = computed(() => catalog.cards.find((c) => c.id === result.value?.cardId));
+// Monedas para cada renglón (el lector a veces se equivoca con los dólares): la de la
+// tarjeta, las que trae el resumen y las de siempre.
+const currencyOptions = computed(() => [...new Set([card.value?.currency, ...(items.value ?? []).map((i) => i.currency), ...CURRENCIES].filter(Boolean))]);
 async function retarget(patch) {
     if (refreshing.value) return;
     refreshing.value = true;
@@ -366,9 +370,12 @@ async function commit() {
                             </div>
                             <span class="amount font-semibold sm:hidden shrink-0" :class="{ 'text-green-600 dark:text-green-400': it.kind === 'income' }">{{ it.kind === 'income' ? '−' : '' }}{{ money(it.amount, it.currency) }}</span>
                         </div>
-                        <div class="sm:w-64 pl-8 sm:pl-0">
-                            <CategorySelect v-if="it.kind === 'expense'" v-model="it.categoryId" kind="expense" :inputId="`imp-cat-${it.line}`" />
-                            <span v-else class="text-sm text-muted-color">{{ categoryLabel(it.categoryName, it.categoryParentName) }}</span>
+                        <div class="sm:w-88 pl-8 sm:pl-0 flex items-center gap-2">
+                            <div class="flex-1 min-w-0">
+                                <CategorySelect v-if="it.kind === 'expense'" v-model="it.categoryId" kind="expense" :inputId="`imp-cat-${it.line}`" />
+                                <span v-else class="text-sm text-muted-color">{{ categoryLabel(it.categoryName, it.categoryParentName) }}</span>
+                            </div>
+                            <Select v-model="it.currency" :options="currencyOptions" class="cur-select shrink-0" :aria-label="`Moneda del renglón ${it.line}`" />
                         </div>
                         <span class="amount font-semibold hidden sm:block w-32 text-right" :class="{ 'text-green-600 dark:text-green-400': it.kind === 'income' }">{{ it.kind === 'income' ? '−' : '' }}{{ money(it.amount, it.currency) }}</span>
                     </div>
@@ -466,6 +473,9 @@ async function commit() {
 .card-chip:disabled,
 .month-chip:disabled {
     cursor: wait;
+}
+.cur-select {
+    width: 5.75rem;
 }
 .swatch {
     display: inline-flex;
