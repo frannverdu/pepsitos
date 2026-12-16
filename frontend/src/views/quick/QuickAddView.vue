@@ -91,11 +91,13 @@ const shownAmount = computed(() => (hasOps(expr.value) ? (form.value.amount ?? 0
 // Sin el formulario a la vista (pantalla de guardado) el teclado no tiene sentido.
 watch(saved, (v) => v && (keypadOpen.value = false));
 
+// Arranca siempre en una cuenta (la del último movimiento con cuenta, o la primera),
+// nunca en una tarjeta: la tarjeta se elige a mano. Sin cuentas, la primera tarjeta.
 function defaultSource() {
     const last = quick.value.last;
-    const key = last?.cardId ? `card:${last.cardId}` : last?.accountId ? `acc:${last.accountId}` : null;
+    const key = last?.accountId ? `acc:${last.accountId}` : null;
     if (key && sources.value.some((s) => s.key === key)) return key;
-    return sources.value[0]?.key ?? null;
+    return (sources.value.find((s) => s.key.startsWith('acc:')) ?? sources.value[0])?.key ?? null;
 }
 
 function reset() {

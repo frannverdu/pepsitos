@@ -77,7 +77,8 @@ function reset() {
     const d = props.defaults;
     const activeCards = catalog.cards.filter((c) => !c.archived);
     const activeAccounts = catalog.accounts.filter((a) => !a.archived);
-    const source = d.cardId ? `card:${d.cardId}` : d.accountId ? `acc:${d.accountId}` : activeCards[0] ? `card:${activeCards[0].id}` : activeAccounts[0] ? `acc:${activeAccounts[0].id}` : null;
+    // Sin cuenta o tarjeta indicada arranca en una cuenta, nunca en una tarjeta (sin cuentas, la primera tarjeta).
+    const source = d.cardId ? `card:${d.cardId}` : d.accountId ? `acc:${d.accountId}` : activeAccounts[0] ? `acc:${activeAccounts[0].id}` : activeCards[0] ? `card:${activeCards[0].id}` : null;
     form.value = {
         kind: d.kind ?? 'expense',
         source,
@@ -99,7 +100,7 @@ function reset() {
         // Ajuste: mueve el saldo pero no cuenta como gasto ni ingreso.
         adjustment: false
     };
-    // Sin cuenta o tarjeta indicada, se propone la del último gasto o ingreso.
+    // Sin cuenta o tarjeta indicada, se propone la cuenta del último gasto o ingreso (si fue con tarjeta, no).
     if (!d.cardId && !d.accountId) {
         const initial = form.value;
         apiService
@@ -107,8 +108,8 @@ function reset() {
             .then((q) => {
                 const l = q?.last;
                 if (form.value !== initial || initial.source !== source || !l) return;
-                const key = l.cardId ? `card:${l.cardId}` : l.accountId ? `acc:${l.accountId}` : null;
-                const ok = l.cardId ? activeCards.some((c) => c.id === l.cardId) && initial.kind === 'expense' : activeAccounts.some((a) => a.id === l.accountId);
+                const key = l.accountId ? `acc:${l.accountId}` : null;
+                const ok = activeAccounts.some((a) => a.id === l.accountId);
                 if (key && ok) initial.source = key;
             })
             .catch(() => {});
