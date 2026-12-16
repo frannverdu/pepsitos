@@ -263,13 +263,18 @@ h3,
         box-shadow 0.2s;
 }
 
+/* Transiciones en 0s (no 0.01ms): con una duración mayor a cero, todo elemento
+   pasa a animar todas sus propiedades (transition-property es "all" por defecto),
+   y PrimeVue mide los menús desplegables a mitad de esa transición y los abre
+   en cualquier lado. */
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
+        transition-duration: 0s !important;
+        transition-delay: 0s !important;
     }
 }
 
