@@ -32,6 +32,41 @@ watch([() => form.value.toAmount, () => form.value.accountId, () => form.value.c
     form.value.amount = Math.round(form.value.toAmount * rate.value * 100) / 100;
 });
 
+// Pagar todo con pesos: la parte en dólares (u otra moneda) del resumen se cancela con los
+// pesos que costaron esos consumos (los US$ 3,75 que salieron $ 6.160); lo cargado directo
+// en dólares va al dólar MEP. Así se ve de una cuánto hay que depositar.
+const includeOthers = ref(true);
+function localFor(cur) {
+    const local = card.value.currency;
+    let foreign = 0;
+    let inLocal = 0;
+    for (const t of props.statement.items ?? []) {
+        const sign = t.kind === 'income' ? -1 : 1;
+        if (t.originalCurrency === cur && t.currency === local) {
+            foreign += sign * t.originalAmount;
+            inLocal += sign * t.amount;
+        } else if (t.currency === cur && !t.originalCurrency) {
+            const f = factor(cur, local);
+            if (!f) return null;
+            foreign += sign * t.amount;
+            inLocal += sign * t.amount * f;
+        }
+    }
+    const f = foreign > 0 ? inLocal / foreign : factor(cur, local);
+    return f ? Math.round(balanceOf(cur) * f * 100) / 100 : null;
+}
+// Lo de otras monedas que se puede sumar al pago en la moneda de la tarjeta.
+const others = computed(() => {
+    const f = form.value;
+    if (f.currency !== card.value.currency || !account.value || account.value.currency !== card.value.currency) return [];
+    return currencies.value
+        .filter((cur) => cur !== f.currency && balanceOf(cur))
+        .map((cur) => ({ currency: cur, owed: balanceOf(cur), local: localFor(cur) }))
+        .filter((o) => o.local);
+});
+const withOthers = computed(() => includeOthers.value && others.value.length > 0);
+const depositTotal = computed(() => (form.value.toAmount ?? 0) + others.value.reduce((s, o) => s + o.local, 0));
+
 function balanceOf(cur) {
     const b = props.statement.totals[cur]?.balance ?? 0;
     return b > 0 ? b : null;
@@ -61,7 +96,7 @@ async function save() {
     error.value = null;
     saving.value = true;
     const f = form.value;
-    if (!f.toAmount) {
+    if (!f.toAmount && !withOthers.value) {
         saving.value = false;
         return (error.value = 'Ingresá el monto a cancelar');
     }
@@ -70,16 +105,12 @@ async function save() {
         return (error.value = `Ingresá cuánto se debitó en ${account.value.currency}`);
     }
     try {
-        await apiService.createTransaction({
-            kind: 'card_payment',
-            cardId: card.value.id,
-            statementMonth: props.statement.month,
-            accountId: f.accountId,
-            toCurrency: f.currency,
-            toAmount: f.toAmount,
-            amount: cross.value ? f.amount : f.toAmount,
-            date: toDateStr(f.date)
-        });
+        const base = { kind: 'card_payment', cardId: card.value.id, statementMonth: props.statement.month, accountId: f.accountId, date: toDateStr(f.date) };
+        if (f.toAmount) await apiService.createTransaction({ ...base, toCurrency: f.currency, toAmount: f.toAmount, amount: cross.value ? f.amount : f.toAmount });
+        // Los dólares del resumen, pagados con los pesos que costaron.
+        if (withOthers.value) {
+            for (const o of others.value) await apiService.createTransaction({ ...base, toCurrency: o.currency, toAmount: o.owed, amount: o.local });
+        }
         await reload();
         visible.value = false;
         emit('saved');
@@ -97,6 +128,7 @@ watch(visible, (v) => {
     const owed = Object.entries(props.statement.totals).find(([, t]) => t.balance > 0);
     const cur = owed?.[0] ?? card.value.currency;
     debitedTouched.value = false;
+    includeOthers.value = true;
     form.value = { currency: cur, toAmount: balanceOf(cur), amount: null, accountId: defaultAccount(cur), date: new Date() };
     loadRates();
 }, { immediate: true });
@@ -126,6 +158,22 @@ watch(visible, (v) => {
                     {{ !debitedTouched && rate && form.amount ? `Calculado con el dólar MEP (${money(Math.max(rate, 1 / rate), 'ARS')}). Cambialo si te debitaron otro monto.` : 'Por ejemplo, pagar el saldo en dólares con pesos.' }}
                 </small>
             </div>
+            <div v-if="others.length" class="deposit-box">
+                <label class="flex items-center gap-2 text-sm" for="pay-others">
+                    <Checkbox v-model="includeOthers" inputId="pay-others" binary />
+                    Pagar también {{ others.map((o) => money(o.owed, o.currency)).join(' y ') }} con pesos
+                </label>
+                <template v-if="withOthers">
+                    <div class="flex items-baseline justify-between gap-3">
+                        <span class="text-sm text-muted-color">Total a depositar</span>
+                        <b class="amount text-xl">{{ money(depositTotal, form.currency) }}</b>
+                    </div>
+                    <small class="text-muted-color">
+                        {{ money(form.toAmount ?? 0, form.currency) }} del resumen en {{ form.currency }}
+                        <template v-for="o in others" :key="o.currency"> + {{ money(o.owed, o.currency) }} = {{ money(o.local, form.currency) }}</template>
+                    </small>
+                </template>
+            </div>
             <div class="flex flex-col gap-2">
                 <label for="pay-date">Fecha</label>
                 <DatePicker inputId="pay-date" v-model="form.date" dateFormat="dd/mm/yy" showIcon iconDisplay="input" fluid />
@@ -138,3 +186,15 @@ watch(visible, (v) => {
         </form>
     </Dialog>
 </template>
+
+<style scoped>
+.deposit-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 0.9rem;
+    border: 1px solid var(--p-content-border-color);
+    background: color-mix(in srgb, var(--p-primary-color) 8%, var(--p-content-background));
+}
+</style>
