@@ -18,4 +18,14 @@ const fields = {
 const createAssetSchema = Joi.object({ ...fields, name: fields.name.required(), type: fields.type.required() });
 const updateAssetSchema = Joi.object(fields).min(1);
 
-module.exports = { createAssetSchema, updateAssetSchema };
+// Precio de mercado de un ticker y actualización de precios.
+const quoteSchema = Joi.object({
+  type: Joi.string().valid('crypto', 'stock', 'bond').required().label('El tipo'),
+  ticker: Joi.string().max(20).required().label('El ticker'),
+  currency: Joi.string().max(4).required().label('La moneda'),
+});
+const refreshSchema = Joi.object({
+  maxAgeMinutes: Joi.number().integer().min(0).max(10080).label('La antigüedad'),
+});
+
+module.exports = { createAssetSchema, updateAssetSchema, quoteSchema, refreshSchema };

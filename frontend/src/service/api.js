@@ -129,6 +129,8 @@ export const apiService = {
     getMep: () => request('/rates/mep'),
     getAssetsOverview: (currency) => request(`/assets/overview${currency ? `?currency=${currency}` : ''}`),
     getAsset: (id) => request(`/assets/${id}`),
+    getAssetQuote: ({ type, ticker, currency }) => request(`/assets/quote?type=${type}&ticker=${encodeURIComponent(ticker)}&currency=${encodeURIComponent(currency)}`),
+    refreshAssetPrices: (maxAgeMinutes) => request('/assets/prices', { method: 'POST', body: maxAgeMinutes ? { maxAgeMinutes } : {} }),
     createAsset: (data) => request('/assets', { method: 'POST', body: data }),
     updateAsset: (id, data) => request(`/assets/${id}`, { method: 'PATCH', body: data }),
     deleteAsset: (id) => request(`/assets/${id}`, { method: 'DELETE' }),

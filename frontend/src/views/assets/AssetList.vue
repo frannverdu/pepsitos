@@ -29,7 +29,30 @@ async function load() {
         loading.value = false;
     }
 }
-onMounted(load);
+onMounted(async () => {
+    await load();
+    // Al abrir, los que cotizan (cripto, acciones, bonos con ticker) se actualizan
+    // solos si hace más de una hora.
+    if (assets.value.some((a) => a.auto && !a.archived)) refreshPrices({ quiet: true });
+});
+
+// Precios de mercado (CoinGecko para cripto, data912 para acciones, CEDEARs y bonos).
+const refreshing = ref(false);
+async function refreshPrices({ quiet = false } = {}) {
+    if (refreshing.value) return;
+    refreshing.value = true;
+    try {
+        const r = await apiService.refreshAssetPrices(quiet ? 60 : 0);
+        if (r.updated.length) await load();
+        if (r.failed.length) toast.add({ severity: 'warn', summary: `Sin precio para ${r.failed.map((f) => f.ticker).join(', ')}`, detail: 'Revisá el ticker y la moneda.', life: 5000 });
+        else if (!quiet) toast.add({ severity: 'success', summary: r.updated.length ? `Precios actualizados (${r.updated.length})` : 'Ya estaban al día', life: 2500 });
+    } catch (err) {
+        if (!quiet) toast.add({ severity: 'error', summary: err.message, life: 3000 });
+    } finally {
+        refreshing.value = false;
+    }
+}
+const hasAuto = computed(() => assets.value.some((a) => a.auto && !a.archived));
 
 // Ver todo en pesos o en dólares (con el dólar MEP).
 const VIEW_CURRENCIES = ['ARS', 'USD'];
@@ -95,6 +118,28 @@ const donut = computed(() => {
         }
     };
 });
+// Cuánto hay en cada moneda (en la moneda elegida para el total).
+const CURRENCY_COLORS = { ARS: '#38bdf8', USD: '#22c55e', USDT: '#14b8a6', EUR: '#6366f1', BTC: '#f59e0b' };
+const OTHER_COLORS = ['#a855f7', '#ec4899', '#f97316', '#84cc16', '#64748b'];
+const currencyDonut = computed(() => {
+    const rows = overview.value?.byCurrency ?? [];
+    let i = 0;
+    return {
+        series: rows.map((r) => r.total),
+        options: {
+            chart: { type: 'donut', background: 'transparent', fontFamily: 'inherit' },
+            theme: { mode: dark.value ? 'dark' : 'light' },
+            labels: rows.map((r) => r.currency),
+            colors: rows.map((r) => CURRENCY_COLORS[r.currency] ?? OTHER_COLORS[i++ % OTHER_COLORS.length]),
+            legend: { position: 'bottom', labels: { colors: dark.value ? '#d4d4d8' : '#475569' } },
+            dataLabels: { enabled: false },
+            stroke: { width: 2, colors: [dark.value ? '#1a1626' : '#ffffff'] },
+            tooltip: { y: { formatter: (v) => money(v, base.value) } }
+        }
+    };
+});
+const staleIds = computed(() => new Set((overview.value?.stale ?? []).map((s) => s.id)));
+
 const evolution = computed(() => {
     const h = overview.value?.history ?? [];
     const muted = dark.value ? '#a1a1aa' : '#64748b';
@@ -121,13 +166,41 @@ function compact(v) {
 // Alta y edición. Con cantidad y precio el valor se calcula solo.
 const dialog = ref(null);
 function openNew() {
+    quoteState.value = null;
     dialog.value = { name: '', type: 'fci', currency: user.value?.baseCurrency ?? 'ARS', quantity: null, unitPrice: null, value: null, invested: null, ticker: '', note: '', date: new Date() };
 }
 async function openEdit(a) {
+    quoteState.value = null;
     const full = await apiService.getAsset(a.id);
     dialog.value = { ...full, date: new Date() };
 }
 const byUnits = computed(() => ['fci', 'crypto', 'stock', 'bond'].includes(dialog.value?.type));
+// Con ticker, cripto, acciones y bonos traen el precio de mercado (y después se actualizan solos).
+const quotable = computed(() => ['crypto', 'stock', 'bond'].includes(dialog.value?.type));
+const TICKER_HINT = {
+    crypto: 'BTC, ETH, USDT',
+    stock: 'GGAL, AAPL',
+    bond: 'AL30, GD30'
+};
+const tickerHint = computed(() => TICKER_HINT[dialog.value?.type] ?? 'Opcional');
+const quoteState = ref(null); // { loading } | { label } | { error }
+async function lookupPrice() {
+    const d = dialog.value;
+    if (!quotable.value || !d.ticker?.trim()) return;
+    quoteState.value = { loading: true };
+    try {
+        const q = await apiService.getAssetQuote({ type: d.type, ticker: d.ticker.trim(), currency: d.currency });
+        if (dialog.value !== d) return;
+        if (!q) {
+            quoteState.value = { error: `No encontramos ${d.ticker.toUpperCase()} en ${d.currency}.${d.type === 'stock' && d.currency === 'USD' ? ' Para un CEDEAR en dólares probá con el ticker en pesos (AAPL), buscamos el de dólares (AAPLD).' : ''}` };
+            return;
+        }
+        d.unitPrice = q.price;
+        quoteState.value = { label: q.label };
+    } catch (err) {
+        quoteState.value = { error: err.message };
+    }
+}
 const computedValue = computed(() => {
     const d = dialog.value;
     return d && d.quantity != null && d.unitPrice != null ? Math.round(d.quantity * d.unitPrice * 100) / 100 : null;
@@ -185,6 +258,7 @@ async function removeValuation(v) {
                 <Tag value="Beta" class="mr-1" /> Inversiones y bienes: actualizá su valor cada tanto y se suman a tu patrimonio.
             </p>
             <div class="page-actions">
+                <Button v-if="hasAuto" label="Actualizar precios" icon="pi pi-refresh" severity="secondary" outlined class="refresh-btn" aria-label="Actualizar precios" :loading="refreshing" @click="refreshPrices()" />
                 <Button label="Agregar" icon="pi pi-plus" @click="openNew" />
             </div>
         </div>
@@ -204,6 +278,12 @@ async function removeValuation(v) {
         <template v-else-if="overview">
             <Message v-if="overview.missingRates.length" severity="warn">
                 No se pudo obtener la cotización de {{ overview.missingRates.join(', ') }}: esos valores no se suman por ahora.
+            </Message>
+            <Message v-if="overview.stale?.length" severity="secondary" icon="pi pi-clock">
+                Hace más de {{ overview.staleDays }} días que no actualizás
+                <template v-for="(s, i) in overview.stale" :key="s.id"
+                    >{{ i ? (i === overview.stale.length - 1 ? ' y ' : ', ') : ' ' }}<a href="#" class="font-semibold" @click.prevent="openEdit(assets.find((a) => a.id === s.id))">{{ s.name }}</a></template
+                >.
             </Message>
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 stagger">
                 <Card>
@@ -225,7 +305,16 @@ async function removeValuation(v) {
                         <div v-if="overview.invested" class="text-sm mt-2" :class="overview.gain >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500'">
                             {{ overview.gain >= 0 ? '+' : '' }}{{ money(overview.gain, base) }} sobre lo invertido
                         </div>
-                        <VueApexCharts v-if="overview.byType.length" type="donut" height="240" :options="donut.options" :series="donut.series" class="mt-2" />
+                        <div class="grid gap-2 mt-2" :class="{ 'grid-cols-2': overview.byCurrency?.length > 1 }">
+                            <div v-if="overview.byType.length">
+                                <div class="text-xs text-muted-color text-center">Por tipo</div>
+                                <VueApexCharts type="donut" height="240" :options="donut.options" :series="donut.series" />
+                            </div>
+                            <div v-if="overview.byCurrency?.length > 1">
+                                <div class="text-xs text-muted-color text-center">Por moneda</div>
+                                <VueApexCharts type="donut" height="240" :options="currencyDonut.options" :series="currencyDonut.series" />
+                            </div>
+                        </div>
                     </template>
                 </Card>
                 <Card class="lg:col-span-2">
@@ -248,7 +337,10 @@ async function removeValuation(v) {
                             @click="openEdit(a)"
                         >
                             <span class="flex-1 min-w-0">
-                                <span class="block font-medium truncate">{{ a.name }} <span v-if="a.ticker" class="text-muted-color text-sm">{{ a.ticker }}</span></span>
+                                <span class="block font-medium truncate"
+                                    >{{ a.name }} <span v-if="a.ticker" class="text-muted-color text-sm">{{ a.ticker }}</span>
+                                    <i v-if="a.auto" class="pi pi-bolt text-xs ml-1 text-primary" title="Precio de mercado automático" />
+                                    <i v-else-if="staleIds.has(a.id)" class="pi pi-clock text-xs ml-1 text-orange-500" title="Hace mucho que no lo actualizás" /></span>
                                 <span class="block text-xs text-muted-color truncate">
                                     <template v-if="a.quantity != null">{{ a.quantity.toLocaleString('es-AR', { maximumFractionDigits: 8 }) }} × {{ money(a.unitPrice, a.currency) }} · </template>actualizado {{ shortDate(a.updatedAt.slice(0, 10)) }}
                                 </span>
@@ -294,7 +386,7 @@ async function removeValuation(v) {
                 </div>
                 <div class="flex flex-col gap-2">
                     <label for="a-ticker">Ticker</label>
-                    <InputText id="a-ticker" v-model="dialog.ticker" placeholder="BTC, AAPL" fluid />
+                    <InputText id="a-ticker" v-model="dialog.ticker" :placeholder="tickerHint" fluid @blur="!dialog.unitPrice && lookupPrice()" />
                 </div>
             </div>
 
@@ -305,8 +397,14 @@ async function removeValuation(v) {
                 </div>
                 <div class="flex flex-col gap-2">
                     <label for="a-price">Precio unitario</label>
-                    <InputNumber inputId="a-price" v-model="dialog.unitPrice" mode="decimal" locale="es-AR" :maxFractionDigits="6" :min="0" fluid />
+                    <InputGroup>
+                        <InputNumber inputId="a-price" v-model="dialog.unitPrice" mode="decimal" locale="es-AR" :maxFractionDigits="6" :min="0" fluid />
+                        <Button v-if="quotable" icon="pi pi-search" severity="secondary" :loading="quoteState?.loading" :disabled="!dialog.ticker?.trim()" v-tooltip.top="'Traer precio de mercado'" aria-label="Traer precio de mercado" @click="lookupPrice" />
+                    </InputGroup>
                 </div>
+                <small v-if="quotable && quoteState?.label" class="col-span-2 text-muted-color"><i class="pi pi-bolt text-xs" /> {{ quoteState.label }} · se actualiza solo</small>
+                <small v-else-if="quotable && quoteState?.error" class="col-span-2 text-orange-500">{{ quoteState.error }}</small>
+                <small v-else-if="quotable" class="col-span-2 text-muted-color">Con ticker y cantidad, el precio se actualiza solo (cripto: CoinGecko; acciones, CEDEARs y bonos: data912).</small>
             </div>
             <div class="grid grid-cols-2 gap-3">
                 <div class="flex flex-col gap-2">
@@ -360,6 +458,11 @@ async function removeValuation(v) {
 }
 .cur-pick :deep(.p-togglebutton) {
     flex: 1;
+}
+@media (max-width: 640px) {
+    .refresh-btn :deep(.p-button-label) {
+        display: none;
+    }
 }
 .view-cur :deep(.p-togglebutton) {
     padding-inline: 0.75rem;

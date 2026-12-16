@@ -225,6 +225,60 @@ describeDb('Funciones nuevas contra MySQL', () => {
     }
   });
 
+  test('patrimonio: precios de mercado automáticos, por moneda y desactualizados', async () => {
+    const priceService = require('../../src/services/priceService');
+    const realFetch = global.fetch;
+    process.env.PRICES_CRYPTO_URL = 'https://cg.test';
+    process.env.PRICES_MARKET_URL = 'https://mk.test';
+    global.fetch = async (url) => {
+      const u = String(url);
+      let body = [];
+      if (u.includes('simple/price')) body = { ethereum: { usd: 3000 } };
+      else if (u.includes('/search')) body = { coins: [] };
+      else if (u.endsWith('/live/arg_cedears')) body = [{ symbol: 'AAPL', c: 20000 }, { symbol: 'AAPLD', c: 17.5 }];
+      else if (u.endsWith('/live/arg_bonds')) body = [{ symbol: 'AL30', c: 85000 }];
+      return { ok: true, json: async () => body };
+    };
+    priceService.clearCache();
+    try {
+      const eth = (await api.post('/api/assets', { name: 'Ether', type: 'crypto', currency: 'USD', ticker: 'ETH', quantity: 0.5, unitPrice: 2000 })).body;
+      const cedear = (await api.post('/api/assets', { name: 'Apple', type: 'stock', currency: 'USD', ticker: 'aapl', quantity: 10, unitPrice: 15 })).body;
+      const bond = (await api.post('/api/assets', { name: 'AL30', type: 'bond', currency: 'ARS', ticker: 'AL30', quantity: 1000, unitPrice: 800 })).body;
+      const lost = (await api.post('/api/assets', { name: 'Raro', type: 'crypto', currency: 'USD', ticker: 'ZZZ', quantity: 1, unitPrice: 1 })).body;
+      expect(eth.auto).toBe(true);
+
+      const q = (await api.get('/api/assets/quote?type=stock&ticker=AAPL&currency=USD')).body;
+      expect(q).toMatchObject({ price: 17.5, label: 'CEDEAR AAPLD' });
+
+      const r = (await api.post('/api/assets/prices', {})).body;
+      expect(r.updated.map((x) => x.name).sort()).toEqual(['AL30', 'Apple', 'Ether']);
+      expect(r.failed.map((x) => x.name)).toEqual(['Raro']);
+      expect((await api.get(`/api/assets/${eth.id}`)).body).toMatchObject({ unitPrice: 3000, value: 1500 });
+      expect((await api.get(`/api/assets/${cedear.id}`)).body).toMatchObject({ unitPrice: 17.5, value: 175 });
+      // Los bonos cotizan cada 100 nominales.
+      expect((await api.get(`/api/assets/${bond.id}`)).body).toMatchObject({ unitPrice: 850, value: 850000 });
+
+      // Recién actualizados: con maxAgeMinutes no se vuelven a pedir.
+      const again = (await api.post('/api/assets/prices', { maxAgeMinutes: 60 })).body;
+      expect(again.updated).toEqual([]);
+      expect(again.failed).toEqual([]);
+
+      // Por moneda y desactualizados (los que se cargan a mano, más de 30 días).
+      const house = (await api.post('/api/assets', { name: 'Casa vieja', type: 'real_estate', currency: 'ARS', value: 1000 })).body;
+      await prisma.asset.update({ where: { id: house.id }, data: { updatedAt: new Date(Date.now() - 40 * 86400000) } });
+      const ov = (await api.get('/api/assets/overview')).body;
+      expect(ov.byCurrency.map((x) => x.currency)).toEqual(expect.arrayContaining(['ARS', 'USD']));
+      expect(ov.stale.find((x) => x.id === house.id)?.days).toBeGreaterThanOrEqual(40);
+      expect(ov.stale.some((x) => x.id === eth.id)).toBe(false);
+      for (const a of [eth, cedear, bond, lost, house]) await api.del(`/api/assets/${a.id}`);
+    } finally {
+      global.fetch = realFetch;
+      delete process.env.PRICES_CRYPTO_URL;
+      delete process.env.PRICES_MARKET_URL;
+      priceService.clearCache();
+    }
+  });
+
   test('ajustes: mueven el saldo pero no cuentan como gasto ni ingreso', async () => {
     const acc = (await api.post('/api/accounts', { name: 'Efectivo ajuste', currency: 'ARS', initialBalance: 10000 })).body;
     // Una primera consulta para que se generen los gastos fijos pendientes antes de medir.

@@ -3,6 +3,7 @@ const { toNumber } = require('../utils/money');
 const { addMonths, fromDate, lastDayOfMonth, monthOf, toDate, today } = require('../utils/dates');
 const rateService = require('./rateService');
 const mepService = require('./mepService');
+const priceService = require('./priceService');
 
 // Patrimonio (beta): inversiones y bienes que no son cuentas de todos los días.
 // Cada cambio de valor deja una valuación con fecha para ver la evolución.
@@ -10,6 +11,11 @@ const mepService = require('./mepService');
 const TYPES = ['fci', 'crypto', 'stock', 'bond', 'fixed_term', 'real_estate', 'vehicle', 'other'];
 
 const round2 = (n) => Math.round(n * 100) / 100;
+// Más días que esto sin actualizar el valor (a mano) y se avisa.
+const STALE_DAYS = 30;
+
+// Se actualiza solo: cripto, acciones o bonos con ticker y cantidad.
+const isAuto = (a) => priceService.AUTO_TYPES.includes(a.type) && Boolean(a.ticker) && a.quantity !== null && a.quantity !== undefined;
 
 function serialize(a) {
   const value = toNumber(a.value);
@@ -28,6 +34,7 @@ function serialize(a) {
     ticker: a.ticker,
     note: a.note,
     archived: a.archived,
+    auto: isAuto(a),
     updatedAt: a.updatedAt,
     valuations: a.valuations?.map((v) => ({
       date: fromDate(v.date),
@@ -122,6 +129,37 @@ async function removeValuation(prisma, userId, id, date) {
   return get(prisma, userId, id);
 }
 
+// Precio de mercado de un ticker (para completar el precio al cargar un bien).
+async function quote(params) {
+  return priceService.quote(params);
+}
+
+// Trae el precio de mercado de los bienes que se actualizan solos y guarda el valor
+// del día. `maxAgeMinutes`: los actualizados hace menos que eso se saltean (lo usa la
+// pantalla al abrirse, para no pedir precios a cada rato).
+async function refreshPrices(prisma, userId, { maxAgeMinutes = 0 } = {}) {
+  const rows = await prisma.asset.findMany({ where: { userId, archived: false, ticker: { not: null }, quantity: { not: null }, type: { in: priceService.AUTO_TYPES } } });
+  const since = Date.now() - maxAgeMinutes * 60 * 1000;
+  const updated = [];
+  const failed = [];
+  for (const a of rows) {
+    if (maxAgeMinutes && a.updatedAt.getTime() > since) continue;
+    const q = await priceService.quote({ type: a.type, ticker: a.ticker, currency: a.currency });
+    if (!q) {
+      failed.push({ id: a.id, name: a.name, ticker: a.ticker });
+      continue;
+    }
+    const unitPrice = Math.round(q.price * 1e6) / 1e6;
+    const saved = await prisma.asset.update({
+      where: { id: a.id },
+      data: { unitPrice, value: round2(toNumber(a.quantity) * unitPrice) },
+    });
+    await snapshot(prisma, saved);
+    updated.push({ id: a.id, name: a.name, unitPrice, source: q.source });
+  }
+  return { updated, failed };
+}
+
 // Total del patrimonio, por tipo, y su evolución mensual (último valor
 // conocido de cada bien al cierre de cada mes). Se puede ver en pesos o en
 // dólares (`display`): entre ARS y USD se usa el dólar MEP de una API pública
@@ -179,6 +217,7 @@ async function overview(prisma, user, months = 12, display = null) {
     include: { valuations: { orderBy: { date: 'asc' } } },
   });
   const byType = {};
+  const byCurrency = {};
   const values = {};
   let total = 0;
   let invested = 0;
@@ -188,6 +227,7 @@ async function overview(prisma, user, months = 12, display = null) {
     values[a.id] = v;
     total += v;
     byType[a.type] = (byType[a.type] ?? 0) + v;
+    byCurrency[a.currency] = (byCurrency[a.currency] ?? 0) + v;
     if (a.invested !== null) {
       invested += toTarget(toNumber(a.invested), a.currency);
       investedValue += v;
@@ -210,6 +250,12 @@ async function overview(prisma, user, months = 12, display = null) {
     history.push({ month: m, total: round2(sum) });
   }
   const mepToday = pesoDollar(base) ? arsPerUsd(todayStr) : null;
+  // Los que se cargan a mano y hace mucho que no se actualizan.
+  const staleBefore = Date.now() - STALE_DAYS * 24 * 60 * 60 * 1000;
+  const stale = assets
+    .filter((a) => !isAuto(a) && a.updatedAt.getTime() < staleBefore)
+    .map((a) => ({ id: a.id, name: a.name, days: Math.floor((Date.now() - a.updatedAt.getTime()) / 86400000) }))
+    .sort((x, y) => y.days - x.days);
   return {
     baseCurrency: base,
     currency: target,
@@ -217,6 +263,10 @@ async function overview(prisma, user, months = 12, display = null) {
     invested: round2(invested),
     gain: round2(investedValue - invested),
     byType: Object.entries(byType).map(([type, t]) => ({ type, total: round2(t) })).sort((a, b) => b.total - a.total),
+    // Cuánto hay en cada moneda (en la moneda elegida para ver el total).
+    byCurrency: Object.entries(byCurrency).map(([currency, t]) => ({ currency, total: round2(t) })).filter((x) => x.total > 0).sort((a, b) => b.total - a.total),
+    stale,
+    staleDays: STALE_DAYS,
     history,
     values,
     mep: mepToday
@@ -226,4 +276,4 @@ async function overview(prisma, user, months = 12, display = null) {
   };
 }
 
-module.exports = { TYPES, list, get, create, update, remove, removeValuation, overview };
+module.exports = { TYPES, list, get, create, update, remove, removeValuation, overview, quote, refreshPrices };
