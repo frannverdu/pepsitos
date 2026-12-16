@@ -253,6 +253,7 @@ describeDb('Funciones nuevas contra MySQL', () => {
       else if (u.includes('/search')) body = { coins: [] };
       else if (u.endsWith('/live/arg_cedears')) body = [{ symbol: 'AAPL', c: 20000 }, { symbol: 'AAPLD', c: 17.5 }];
       else if (u.endsWith('/live/arg_bonds')) body = [{ symbol: 'AL30', c: 85000 }];
+      else if (u.endsWith('/live/usa_stocks')) body = [{ symbol: 'MELI', c: 1400 }];
       return { ok: true, json: async () => body };
     };
     priceService.clearCache();
@@ -263,6 +264,9 @@ describeDb('Funciones nuevas contra MySQL', () => {
       const lost = (await api.post('/api/assets', { name: 'Raro', type: 'crypto', currency: 'USD', ticker: 'ZZZ', quantity: 1, unitPrice: 1 })).body;
       expect(eth.auto).toBe(true);
 
+      // En dólares: la acción de EE.UU. si existe; si no (o con el ticker con D), el CEDEAR en dólares.
+      expect((await api.get('/api/assets/quote?type=stock&ticker=MELI&currency=USD')).body).toMatchObject({ price: 1400, label: 'Acción en EE.UU. MELI' });
+      expect((await api.get('/api/assets/quote?type=stock&ticker=AAPLD&currency=USD')).body).toMatchObject({ price: 17.5, label: 'CEDEAR AAPLD' });
       const q = (await api.get('/api/assets/quote?type=stock&ticker=AAPL&currency=USD')).body;
       expect(q).toMatchObject({ price: 17.5, label: 'CEDEAR AAPLD' });
 

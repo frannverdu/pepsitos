@@ -1,9 +1,10 @@
 // Precios de mercado desde APIs públicas sin clave, para actualizar el patrimonio solo.
 // - Cripto: CoinGecko (precio en la moneda del bien: USD, ARS, EUR...).
 // - Acciones, CEDEARs y bonos: data912.com. En pesos: panel argentino de acciones,
-//   CEDEARs y bonos (AAPL, GGAL, AL30). En dólares: el mismo ticker con "D" del panel
-//   argentino (AAPLD, AL30D) o, si no está, la acción en EE.UU. (AAPL). Los bonos
-//   cotizan cada 100 nominales: se guarda el precio de 1.
+//   CEDEARs y bonos (AAPL, GGAL, AL30). En dólares: la acción en EE.UU. con ese ticker
+//   (MELI); el CEDEAR en dólares se pide con su ticker con "D" (MELID). Si no hay acción
+//   en EE.UU. (ETFs como SPY) se usa el CEDEAR en dólares. Los bonos en dólares van con
+//   "D" (AL30 → AL30D) y cotizan cada 100 nominales: se guarda el precio de 1.
 // Caché en memoria por URL. En los tests no se sale a internet salvo que el test
 // configure las URLs (PRICES_CRYPTO_URL / PRICES_MARKET_URL).
 
@@ -99,9 +100,12 @@ async function marketQuote(type, ticker, currency) {
   if (currency === 'ARS') {
     for (const name of local) await look(name, ticker);
   } else if (currency === 'USD') {
-    const dollarTicker = ticker.endsWith('D') ? ticker : `${ticker}D`;
-    for (const name of local) await look(name, dollarTicker);
+    // Primero la acción en EE.UU. (quien la tiene en dólares suele tener la acción, no el CEDEAR).
     if (type !== 'bond') await look('usa_stocks', ticker);
+    // El ticker en dólares del panel argentino tal cual (MELID, AL30D)...
+    if (ticker.endsWith('D')) for (const name of local) await look(name, ticker);
+    // ...o con la "D" agregada (bonos, y ETFs que no están en EE.UU. como SPY → SPYD).
+    for (const name of local) await look(name, `${ticker}D`);
   }
   const price = lastPrice(row);
   if (!price) return null;

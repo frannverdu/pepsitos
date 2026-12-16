@@ -192,7 +192,7 @@ async function lookupPrice() {
         const q = await apiService.getAssetQuote({ type: d.type, ticker: d.ticker.trim(), currency: d.currency });
         if (dialog.value !== d) return;
         if (!q) {
-            quoteState.value = { error: `No encontramos ${d.ticker.toUpperCase()} en ${d.currency}.${d.type === 'stock' && d.currency === 'USD' ? ' Para un CEDEAR en dólares probá con el ticker en pesos (AAPL), buscamos el de dólares (AAPLD).' : ''}` };
+            quoteState.value = { error: `No encontramos ${d.ticker.toUpperCase()} en ${d.currency}.` };
             return;
         }
         d.unitPrice = q.price;
@@ -409,6 +409,7 @@ async function removeValuation(v) {
                 </div>
                 <small v-if="quotable && quoteState?.label" class="col-span-2 text-muted-color"><i class="pi pi-bolt text-xs" /> {{ quoteState.label }} · se actualiza solo</small>
                 <small v-else-if="quotable && quoteState?.error" class="col-span-2 text-orange-500">{{ quoteState.error }}</small>
+                <small v-else-if="quotable && dialog.type === 'stock' && dialog.currency === 'USD'" class="col-span-2 text-muted-color">En dólares: MELI es la acción de EE.UU.; para el CEDEAR en dólares usá el ticker con D (MELID). Se actualiza solo.</small>
                 <small v-else-if="quotable" class="col-span-2 text-muted-color">Con ticker y cantidad, el precio se actualiza solo (cripto: CoinGecko; acciones, CEDEARs y bonos: data912).</small>
             </div>
             <div class="grid grid-cols-2 gap-3">
