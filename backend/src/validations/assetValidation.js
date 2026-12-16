@@ -8,6 +8,7 @@ const fields = {
   unitPrice: Joi.number().min(0).max(1e13).allow(null).label('El precio'),
   value: money().min(0).label('El valor'),
   invested: money().min(0).allow(null).label('Lo invertido'),
+  share: Joi.number().greater(0).max(100).precision(2).label('Tu parte'),
   ticker: Joi.string().max(20).allow('', null).label('El ticker'),
   note: Joi.string().max(2000).allow('', null).label('La nota'),
   archived: Joi.boolean().label('Archivado'),

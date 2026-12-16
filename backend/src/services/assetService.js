@@ -17,9 +17,15 @@ const STALE_DAYS = 30;
 // Se actualiza solo: cripto, acciones o bonos con ticker y cantidad.
 const isAuto = (a) => priceService.AUTO_TYPES.includes(a.type) && Boolean(a.ticker) && a.quantity !== null && a.quantity !== undefined;
 
+// Tu parte de un valor (los compartidos suman solo tu porcentaje).
+const shareOf = (a) => (a.share === undefined || a.share === null ? 100 : toNumber(a.share));
+const mine = (a, amount) => (amount === null ? null : round2((amount * shareOf(a)) / 100));
+
 function serialize(a) {
   const value = toNumber(a.value);
   const invested = toNumber(a.invested);
+  const share = shareOf(a);
+  const myValue = mine(a, value);
   return {
     id: a.id,
     name: a.name,
@@ -28,9 +34,12 @@ function serialize(a) {
     quantity: toNumber(a.quantity),
     unitPrice: toNumber(a.unitPrice),
     value,
+    share,
+    myValue,
     invested,
-    gain: invested === null ? null : round2(value - invested),
-    gainPct: invested ? round2(((value - invested) / invested) * 100) : null,
+    // Lo invertido es lo que pusiste vos: se compara con tu parte.
+    gain: invested === null ? null : round2(myValue - invested),
+    gainPct: invested ? round2(((myValue - invested) / invested) * 100) : null,
     ticker: a.ticker,
     note: a.note,
     archived: a.archived,
@@ -39,6 +48,7 @@ function serialize(a) {
     valuations: a.valuations?.map((v) => ({
       date: fromDate(v.date),
       value: toNumber(v.value),
+      myValue: mine(a, toNumber(v.value)),
       quantity: toNumber(v.quantity),
       unitPrice: toNumber(v.unitPrice),
     })),
@@ -223,7 +233,7 @@ async function overview(prisma, user, months = 12, display = null) {
   let invested = 0;
   let investedValue = 0;
   for (const a of assets) {
-    const v = toTarget(toNumber(a.value), a.currency);
+    const v = toTarget(mine(a, toNumber(a.value)), a.currency);
     values[a.id] = v;
     total += v;
     byType[a.type] = (byType[a.type] ?? 0) + v;
@@ -245,7 +255,7 @@ async function overview(prisma, user, months = 12, display = null) {
         if (fromDate(v.date) > cutoff) break;
         last = v;
       }
-      if (last) sum += toTarget(toNumber(last.value), a.currency, cutoff);
+      if (last) sum += toTarget(mine(a, toNumber(last.value)), a.currency, cutoff);
     }
     history.push({ month: m, total: round2(sum) });
   }

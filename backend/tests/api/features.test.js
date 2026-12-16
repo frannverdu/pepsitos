@@ -225,6 +225,22 @@ describeDb('Funciones nuevas contra MySQL', () => {
     }
   });
 
+  test('patrimonio: bienes compartidos suman solo tu parte', async () => {
+    const before = (await api.get('/api/assets/overview?currency=ARS')).body.total;
+    const flat = (await api.post('/api/assets', { name: 'Depto con mi hermana', type: 'real_estate', currency: 'ARS', value: 1000000, share: 50, invested: 400000 })).body;
+    expect(flat).toMatchObject({ value: 1000000, share: 50, myValue: 500000, gain: 100000, gainPct: 25 });
+    const after = (await api.get('/api/assets/overview?currency=ARS')).body;
+    expect(after.total).toBe(before + 500000);
+    expect(after.values[flat.id]).toBe(500000);
+    // Sin share es todo tuyo.
+    const car = (await api.post('/api/assets', { name: 'Auto', type: 'vehicle', currency: 'ARS', value: 300000 })).body;
+    expect(car).toMatchObject({ share: 100, myValue: 300000 });
+    expect((await api.patch(`/api/assets/${flat.id}`, { share: 0 })).status).toBe(400);
+    expect((await api.patch(`/api/assets/${flat.id}`, { share: 25 })).body.myValue).toBe(250000);
+    await api.del(`/api/assets/${flat.id}`);
+    await api.del(`/api/assets/${car.id}`);
+  });
+
   test('patrimonio: precios de mercado automáticos, por moneda y desactualizados', async () => {
     const priceService = require('../../src/services/priceService');
     const realFetch = global.fetch;

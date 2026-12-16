@@ -167,7 +167,7 @@ function compact(v) {
 const dialog = ref(null);
 function openNew() {
     quoteState.value = null;
-    dialog.value = { name: '', type: 'fci', currency: user.value?.baseCurrency ?? 'ARS', quantity: null, unitPrice: null, value: null, invested: null, ticker: '', note: '', date: new Date() };
+    dialog.value = { name: '', type: 'fci', currency: user.value?.baseCurrency ?? 'ARS', quantity: null, unitPrice: null, value: null, invested: null, share: 100, ticker: '', note: '', date: new Date() };
 }
 async function openEdit(a) {
     quoteState.value = null;
@@ -201,13 +201,17 @@ async function lookupPrice() {
         quoteState.value = { error: err.message };
     }
 }
+// Compartido: el valor se carga entero y al patrimonio suma tu parte.
+const shared = computed(() => dialog.value && dialog.value.share != null && dialog.value.share < 100);
+const fullValue = computed(() => (byUnits.value && computedValue.value !== null ? computedValue.value : dialog.value?.value));
+const myPart = computed(() => (shared.value && fullValue.value != null ? Math.round(fullValue.value * dialog.value.share) / 100 : null));
 const computedValue = computed(() => {
     const d = dialog.value;
     return d && d.quantity != null && d.unitPrice != null ? Math.round(d.quantity * d.unitPrice * 100) / 100 : null;
 });
 async function save() {
     const d = dialog.value;
-    const body = { name: d.name, type: d.type, currency: d.currency, invested: d.invested ?? null, ticker: d.ticker, note: d.note, date: toDateStr(d.date) };
+    const body = { name: d.name, type: d.type, currency: d.currency, invested: d.invested ?? null, share: d.share || 100, ticker: d.ticker, note: d.note, date: toDateStr(d.date) };
     if (byUnits.value && computedValue.value !== null) Object.assign(body, { quantity: d.quantity, unitPrice: d.unitPrice });
     else body.value = d.value;
     if (body.value == null && body.quantity == null) return toast.add({ severity: 'warn', summary: 'Cargá el valor, o la cantidad y el precio', life: 3000 });
@@ -338,7 +342,7 @@ async function removeValuation(v) {
                         >
                             <span class="flex-1 min-w-0">
                                 <span class="block font-medium truncate"
-                                    >{{ a.name }} <span v-if="a.ticker" class="text-muted-color text-sm">{{ a.ticker }}</span>
+                                    >{{ a.name }} <i v-if="a.share < 100" class="pi pi-users text-xs text-muted-color" title="Compartido" /> <span v-if="a.ticker" class="text-muted-color text-sm">{{ a.ticker }}</span>
                                     <i v-if="a.auto" class="pi pi-bolt text-xs ml-1 text-primary" title="Precio de mercado automático" />
                                     <i v-else-if="staleIds.has(a.id)" class="pi pi-clock text-xs ml-1 text-orange-500" title="Hace mucho que no lo actualizás" /></span>
                                 <span class="block text-xs text-muted-color truncate">
@@ -346,7 +350,8 @@ async function removeValuation(v) {
                                 </span>
                             </span>
                             <span class="text-right shrink-0">
-                                <span class="block amount font-semibold">{{ money(a.value, a.currency) }}</span>
+                                <span class="block amount font-semibold">{{ money(a.myValue ?? a.value, a.currency) }}</span>
+                                <span v-if="a.share < 100" class="block text-xs text-muted-color amount">tu {{ a.share.toLocaleString('es-AR') }}% de {{ money(a.value, a.currency) }}</span>
                                 <span v-if="converted(a) !== null" class="block text-xs text-muted-color amount">≈ {{ money(converted(a), base) }}</span>
                                 <span v-if="a.gain !== null" class="block text-xs amount" :class="a.gain >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500'">
                                     {{ a.gain >= 0 ? '+' : '' }}{{ money(a.gain, a.currency) }} ({{ a.gainPct?.toLocaleString('es-AR') }}%)
@@ -408,24 +413,32 @@ async function removeValuation(v) {
             </div>
             <div class="grid grid-cols-2 gap-3">
                 <div class="flex flex-col gap-2">
-                    <label for="a-value">Valor actual</label>
+                    <label for="a-value">{{ shared ? 'Valor entero' : 'Valor actual' }}</label>
                     <InputNumber v-if="!(byUnits && computedValue !== null)" inputId="a-value" v-model="dialog.value" mode="decimal" locale="es-AR" :maxFractionDigits="2" :min="0" fluid />
                     <InputText v-else id="a-value" :modelValue="money(computedValue, dialog.currency)" disabled fluid />
                 </div>
                 <div class="flex flex-col gap-2">
-                    <label for="a-inv">Lo que pusiste (opcional)</label>
-                    <InputNumber inputId="a-inv" v-model="dialog.invested" mode="decimal" locale="es-AR" :maxFractionDigits="2" :min="0" fluid />
+                    <label for="a-share">Tu parte</label>
+                    <InputNumber inputId="a-share" v-model="dialog.share" suffix=" %" :min="0.01" :max="100" :maxFractionDigits="2" locale="es-AR" fluid />
                 </div>
+                <small class="col-span-2 text-muted-color -mt-1">
+                    <template v-if="shared && myPart != null">Compartido: cargá el valor entero; al patrimonio suma tu parte, {{ money(myPart, dialog.currency) }}.</template>
+                    <template v-else>Si es compartido (un depto con tu pareja, un auto a medias), poné tu porcentaje y el valor entero.</template>
+                </small>
             </div>
             <div class="grid grid-cols-2 gap-3">
+                <div class="flex flex-col gap-2">
+                    <label for="a-inv">Lo que pusiste vos (opcional)</label>
+                    <InputNumber inputId="a-inv" v-model="dialog.invested" mode="decimal" locale="es-AR" :maxFractionDigits="2" :min="0" fluid />
+                </div>
                 <div class="flex flex-col gap-2">
                     <label for="a-date">Valor al día</label>
                     <DatePicker inputId="a-date" v-model="dialog.date" dateFormat="dd/mm/yy" fluid />
                 </div>
-                <div class="flex flex-col gap-2">
-                    <label for="a-note">Nota</label>
-                    <InputText id="a-note" v-model="dialog.note" placeholder="Broker, banco..." fluid />
-                </div>
+            </div>
+            <div class="flex flex-col gap-2">
+                <label for="a-note">Nota</label>
+                <InputText id="a-note" v-model="dialog.note" placeholder="Broker, banco, con quién lo compartís..." fluid />
             </div>
 
             <div v-if="dialog.valuations?.length" class="flex flex-col gap-1">

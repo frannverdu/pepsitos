@@ -293,6 +293,9 @@ model Asset {
   value      Decimal          @db.Decimal(15, 2)
   // Lo que se puso (para calcular ganancia).
   invested   Decimal?         @db.Decimal(15, 2)
+  // Tu parte si es compartido (ej. 50 = la mitad del depto). `value` es el valor entero;
+  // al patrimonio suma value * share / 100. `invested` es lo que pusiste vos.
+  share      Decimal          @default(100) @db.Decimal(5, 2)
   ticker     String?
   note       String?          @db.Text
   archived   Boolean          @default(false)
