@@ -80,18 +80,26 @@ const today = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'nu
 
 const empty = computed(() => !catalog.accounts.length && !catalog.cards.length);
 
+// Torta y lista por categoría: gastos o ingresos, con el mismo formato.
+const catView = ref('expense');
+const CAT_VIEWS = [
+    { label: 'Gastos', value: 'expense' },
+    { label: 'Ingresos', value: 'income' }
+];
+const cats = computed(() => (catView.value === 'income' ? data.value?.incomeByCategory : data.value?.byCategory) ?? []);
+const catsTotal = computed(() => (catView.value === 'income' ? data.value?.income : data.value?.expense) ?? 0);
+
 const chart = computed(() => {
-    const cats = data.value?.byCategory ?? [];
     // ApexCharts pinta con atributos SVG, que no aceptan variables CSS.
     const text = dark.value ? '#f4f4f5' : '#334155';
     const muted = dark.value ? '#a1a1aa' : '#64748b';
     return {
-        series: cats.map((c) => c.total),
+        series: cats.value.map((c) => c.total),
         options: {
             chart: { type: 'donut', background: 'transparent', fontFamily: 'inherit' },
             theme: { mode: dark.value ? 'dark' : 'light' },
-            labels: cats.map((c) => c.name),
-            colors: cats.map((c) => c.color),
+            labels: cats.value.map((c) => c.name),
+            colors: cats.value.map((c) => c.color),
             legend: { show: false },
             dataLabels: { enabled: false },
             stroke: { width: 2, colors: [dark.value ? '#1a1626' : '#ffffff'] },
@@ -104,7 +112,7 @@ const chart = computed(() => {
                             show: true,
                             name: { color: muted },
                             value: { color: text, fontWeight: 600, formatter: (v) => money(Number(v), data.value.baseCurrency) },
-                            total: { show: true, label: 'Gastos', color: muted, formatter: () => money(data.value.expense, data.value.baseCurrency) }
+                            total: { show: true, label: catView.value === 'income' ? 'Ingresos' : 'Gastos', color: muted, formatter: () => money(catsTotal.value, data.value.baseCurrency) }
                         }
                     }
                 }
@@ -141,6 +149,7 @@ const hero = computed(() => {
 
 // Detalle por subcategoría: se abre tocando la categoría.
 const open = ref(null);
+watch(catView, () => (open.value = null));
 // "Sin categoría" no tiene id: se usa 'none' (también es el filtro de Movimientos).
 const catKey = (c) => c.categoryId ?? 'none';
 const hasDetail = (c) => c.children.length > 1 || (c.children[0] && c.children[0].name !== 'General');
@@ -230,13 +239,18 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
         <div class="grid grid-cols-1 xl:grid-cols-5 gap-4 items-start">
             <div class="xl:col-span-3 flex flex-col gap-4 stagger">
                 <Card>
-                    <template #title>Gastos por categoría · <span class="capitalize">{{ monthName(month) }}</span></template>
+                    <template #title>
+                        <span class="flex flex-wrap items-center justify-between gap-2">
+                            <span>{{ catView === 'income' ? 'Ingresos' : 'Gastos' }} por categoría · <span class="capitalize">{{ monthName(month) }}</span></span>
+                            <SelectButton v-model="catView" :options="CAT_VIEWS" optionLabel="label" optionValue="value" :allowEmpty="false" size="small" />
+                        </span>
+                    </template>
                     <template #content>
-                        <div v-if="data && !data.byCategory.length" class="text-muted-color text-center py-6 flex flex-col items-center gap-2"><Spot name="list" />No hay gastos este mes.</div>
+                        <div v-if="data && !cats.length" class="text-muted-color text-center py-6 flex flex-col items-center gap-2"><Spot name="list" />No hay {{ catView === 'income' ? 'ingresos' : 'gastos' }} este mes.</div>
                         <div v-else-if="data" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-                            <VueApexCharts type="donut" height="280" :options="chart.options" :series="chart.series" />
+                            <VueApexCharts :key="catView" type="donut" height="280" :options="chart.options" :series="chart.series" />
                             <ul class="list-none p-0 m-0 flex flex-col gap-3">
-                                <li v-for="c in data.byCategory" :key="c.categoryId ?? 'none'">
+                                <li v-for="c in cats" :key="c.categoryId ?? 'none'">
                                     <button
                                         type="button"
                                         class="flex flex-col gap-1 w-full text-left border-0 bg-transparent text-color hover:bg-emphasis rounded-md p-1 -m-1 cursor-pointer"
@@ -249,7 +263,7 @@ const pendingStatement = (c) => ['closed', 'overdue'].includes(c.lastStatement.s
                                             </span>
                                             <span class="amount font-semibold">{{ money(c.total, data.baseCurrency) }}</span>
                                         </div>
-                                        <ProgressBar :value="Math.round((c.total / data.expense) * 100)" :showValue="false" class="w-full" style="height: 0.4rem" :pt="{ value: { style: { background: c.color } } }" />
+                                        <ProgressBar :value="catsTotal > 0 ? Math.round((c.total / catsTotal) * 100) : 0" :showValue="false" class="w-full" style="height: 0.4rem" :pt="{ value: { style: { background: c.color } } }" />
                                     </button>
                                     <ul v-if="open === catKey(c)" class="list-none pl-5 m-0 mt-2 flex flex-col gap-1 text-sm">
                                         <li v-for="sub in c.children" :key="sub.categoryId ?? 'none'">
