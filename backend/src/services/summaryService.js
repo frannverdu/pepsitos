@@ -14,6 +14,37 @@ async function loanTotals(prisma, userId, convert) {
   return { owedToMe: sum(totals.owedToMe), iOwe: sum(totals.iOwe) };
 }
 
+// Se agrupa por la categoría de arriba, con el detalle por subcategoría.
+function addToCategory(map, r, v) {
+  const cat = r.category;
+  const topId = cat?.parentId ?? r.categoryId ?? 'none';
+  const top = map.get(topId) ?? {
+    categoryId: cat?.parentId ?? r.categoryId,
+    name: cat?.parent?.name ?? cat?.name ?? 'Sin categoría',
+    color: cat?.parent?.color ?? cat?.color ?? '#94a3b8',
+    total: 0,
+    children: new Map(),
+  };
+  top.total += v;
+  const subKey = r.categoryId ?? 'none';
+  const sub = top.children.get(subKey) ?? {
+    categoryId: r.categoryId,
+    name: cat?.parentId ? cat.name : 'General',
+    total: 0,
+  };
+  sub.total += v;
+  top.children.set(subKey, sub);
+  map.set(topId, top);
+}
+
+const categoryList = (map) => [...map.values()]
+  .map((c) => ({
+    ...c,
+    total: round2(c.total),
+    children: [...c.children.values()].map((x) => ({ ...x, total: round2(x.total) })).sort((a, b) => b.total - a.total),
+  }))
+  .sort((a, b) => b.total - a.total);
+
 // Resumen del mes: patrimonio, ingresos, gastos por categoría, cuentas y tarjetas.
 // Todo se convierte a la moneda principal del usuario.
 async function monthly(prisma, user, month = monthOf(today())) {
@@ -41,6 +72,7 @@ async function monthly(prisma, user, month = monthOf(today())) {
   let income = 0;
   let expense = 0;
   const byCategory = new Map();
+  const incomeByCategory = new Map();
   for (const r of rows) {
     const v = convert(toNumber(r.amount), r.currency, fromDate(r.date));
     // Una devolución en la tarjeta no es un ingreso: baja el gasto del mes.
@@ -50,29 +82,11 @@ async function monthly(prisma, user, month = monthOf(today())) {
     }
     if (r.kind === 'income') {
       income += v;
+      addToCategory(incomeByCategory, r, v);
       continue;
     }
     expense += v;
-    // Se agrupa por la categoría de arriba, con el detalle por subcategoría.
-    const cat = r.category;
-    const topId = cat?.parentId ?? r.categoryId ?? 'none';
-    const top = byCategory.get(topId) ?? {
-      categoryId: cat?.parentId ?? r.categoryId,
-      name: cat?.parent?.name ?? cat?.name ?? 'Sin categoría',
-      color: cat?.parent?.color ?? cat?.color ?? '#94a3b8',
-      total: 0,
-      children: new Map(),
-    };
-    top.total += v;
-    const subKey = r.categoryId ?? 'none';
-    const sub = top.children.get(subKey) ?? {
-      categoryId: r.categoryId,
-      name: cat?.parentId ? cat.name : 'General',
-      total: 0,
-    };
-    sub.total += v;
-    top.children.set(subKey, sub);
-    byCategory.set(topId, top);
+    addToCategory(byCategory, r, v);
   }
 
   // Deuda de tarjetas: lo consumido menos reintegros y pagos, por moneda (lo comprado
@@ -108,13 +122,9 @@ async function monthly(prisma, user, month = monthOf(today())) {
     loans: await loanTotals(prisma, user.id, convert),
     income: round2(income),
     expense: round2(expense),
-    byCategory: [...byCategory.values()]
-      .map((c) => ({
-        ...c,
-        total: round2(c.total),
-        children: [...c.children.values()].map((x) => ({ ...x, total: round2(x.total) })).sort((a, b) => b.total - a.total),
-      }))
-      .sort((a, b) => b.total - a.total),
+    byCategory: categoryList(byCategory),
+    // Ingresos con la misma forma que byCategory.
+    incomeByCategory: categoryList(incomeByCategory),
     accounts,
     cards,
     missingRates: [...missing],

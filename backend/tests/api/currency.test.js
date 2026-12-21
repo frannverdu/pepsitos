@@ -146,7 +146,11 @@ describeDb('Pesos y dólares', () => {
     })).body;
     expect(t.currency).toBe('ARS');
     expect(await balance(ars.id)).toBe(18500 + 99000);
-    expect((await api.get('/api/summary')).body.income).toBe(99000);
+    const s = (await api.get('/api/summary')).body;
+    expect(s.income).toBe(99000);
+    // Desglose de ingresos con la misma forma que el de gastos.
+    expect(s.incomeByCategory.reduce((sum, c) => sum + c.total, 0)).toBe(99000);
+    expect(s.incomeByCategory[0].children.length).toBeGreaterThan(0);
   });
 
   test('editar el precio de un gasto en dólares no rompe el saldo', async () => {
