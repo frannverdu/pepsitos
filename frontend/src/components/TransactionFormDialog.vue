@@ -26,9 +26,9 @@ const { catalog, reload } = useCatalog();
 const toast = useToast();
 
 const KINDS = [
-    { label: 'Gasto', value: 'expense' },
-    { label: 'Ingreso', value: 'income' },
-    { label: 'Transferencia', value: 'transfer' }
+    { label: 'Gasto', value: 'expense', icon: 'pi pi-arrow-up-right' },
+    { label: 'Ingreso', value: 'income', icon: 'pi pi-arrow-down-left' },
+    { label: 'Transferencia', value: 'transfer', icon: 'pi pi-arrow-right-arrow-left' }
 ];
 const INSTALLMENTS = [1, 2, 3, 4, 5, 6, 9, 10, 12, 18, 24].map((n) => ({ label: n === 1 ? 'Sin cuotas' : `${n} cuotas`, value: n }));
 
@@ -165,6 +165,13 @@ const toAccountOptions = computed(() =>
 );
 const categoryKind = computed(() => (form.value.kind === 'income' ? 'income' : 'expense'));
 const isRefund = computed(() => Boolean(card.value) && Boolean(form.value.refund));
+// Color del formulario: rojo si sale plata, verde si entra (también una devolución), violeta si solo se mueve.
+const tone = computed(() => (isRefund.value || form.value.kind === 'income' ? 'in' : form.value.kind === 'expense' ? 'out' : 'move'));
+const saveLabel = computed(() => {
+    if (editing.value || isRefund.value) return 'Guardar';
+    if (isAdjustment.value) return 'Guardar ajuste';
+    return { expense: 'Guardar gasto', income: 'Guardar ingreso' }[form.value.kind] ?? 'Guardar';
+});
 // Fechas rápidas: hoy, ayer y anteayer; cualquier otra se elige del calendario.
 const dayStr = (d) => (d ? toDateStr(d) : '');
 const sameDay = (a, b) => dayStr(a) === dayStr(b);
@@ -331,11 +338,13 @@ watch(visible, (v) => {
                 <Button label="Ir a Préstamos" icon="pi pi-arrow-right" iconPos="right" @click="goToLoans" />
             </div>
         </div>
-        <form v-else class="flex flex-col gap-3.5 sm:gap-4" @submit.prevent="save">
-            <SelectButton v-if="!editing && !isRefund" v-model="form.kind" :options="KINDS" optionLabel="label" optionValue="value" :allowEmpty="false" fluid />
+        <form v-else class="tx-form flex flex-col gap-3.5 sm:gap-4" :class="`tone-${tone}`" @submit.prevent="save">
+            <SelectButton v-if="!editing && !isRefund" v-model="form.kind" :options="KINDS" optionLabel="label" optionValue="value" :allowEmpty="false" fluid class="kind-pick">
+                <template #option="{ option }"><i :class="option.icon" class="text-xs" aria-hidden="true" />{{ option.label }}</template>
+            </SelectButton>
 
             <div class="amount-hero">
-                <label for="tx-amount" class="text-sm text-muted-color">{{ amountLabel }}</label>
+                <label for="tx-amount" class="amount-label text-sm font-medium">{{ amountLabel }}</label>
                 <AmountInput inputId="tx-amount" v-model="form.amount" :label="converting ? 'Precio' : 'Monto'" :currency="converting ? form.currency : currency" autofocus big />
                 <Select
                     v-if="(card && !editing) || (account && form.kind !== 'transfer' && form.kind !== 'card_payment')"
@@ -461,19 +470,57 @@ watch(visible, (v) => {
             <div class="flex gap-2 justify-end">
                 <Button v-if="editing" label="Borrar" icon="pi pi-trash" severity="danger" text class="mr-auto" @click="remove" />
                 <Button label="Cancelar" severity="secondary" outlined @click="visible = false" />
-                <Button type="submit" label="Guardar" icon="pi pi-check" :loading="saving" />
+                <Button type="submit" :label="saveLabel" icon="pi pi-check" :loading="saving" />
             </div>
         </form>
     </Dialog>
 </template>
 
 <style scoped>
+/* --tone: texto y tintes. --tone-fill: fondo con letra blanca. */
+.tx-form {
+    --tone: var(--p-primary-color);
+    --tone-fill: var(--p-primary-600);
+}
+.tx-form.tone-out {
+    --tone: var(--p-red-600);
+    --tone-fill: var(--p-red-600);
+}
+.tx-form.tone-in {
+    --tone: var(--p-green-700);
+    --tone-fill: var(--p-green-700);
+}
+.app-dark .tx-form.tone-out {
+    --tone: var(--p-red-400);
+}
+.app-dark .tx-form.tone-in {
+    --tone: var(--p-green-400);
+}
+.kind-pick :deep(.p-togglebutton-checked .p-togglebutton-content) {
+    background: var(--tone-fill);
+    color: #fff;
+}
+.amount-label {
+    color: var(--tone);
+}
+.amount-hero :deep(.amount-big.amount-field),
+.amount-hero :deep(.amount-big .p-inputnumber-input) {
+    color: var(--tone);
+    border-bottom-color: color-mix(in srgb, var(--tone) 45%, transparent);
+}
+.amount-hero :deep(.amount-big.amount-field.focus),
+.amount-hero :deep(.amount-big .p-inputnumber-input:focus) {
+    border-bottom-color: var(--tone);
+}
 .amount-hero {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.25rem 0 0.1rem;
+    padding: 0.75rem;
+    border-radius: 1rem;
+    background: color-mix(in srgb, var(--tone) 9%, transparent);
+    transition: background 0.15s;
 }
 .amount-hero :deep(.amount-big) {
     max-width: 18rem;
